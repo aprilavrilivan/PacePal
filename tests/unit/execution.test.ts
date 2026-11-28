@@ -92,4 +92,24 @@ describe("recommendAcrossAssignments", () => {
     });
     expect(result?.reasons).toContain("临近截止");
   });
+
+  it("limits recommendations to the selected daily project tasks", () => {
+    const result = recommendAcrossAssignments(
+      [
+        assignment("act", "high", "2026-12-20T18:00:00.000Z", baseTask),
+        assignment("fin", "low", "2026-12-20T18:00:00.000Z", {
+          ...baseTask,
+          id: "fin-task",
+        }),
+      ],
+      { availableMinutes: 30, energy: "medium" },
+      new Date("2026-11-21T18:00:00.000Z"),
+      new Set(["fin::fin-task"]),
+    );
+
+    expect(result).toMatchObject({
+      assignment: { id: "fin" },
+      task: { id: "fin-task" },
+    });
+  });
 });

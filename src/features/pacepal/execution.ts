@@ -84,6 +84,7 @@ export function recommendAcrossAssignments(
   assignments: Assignment[],
   checkIn: CheckIn,
   now = new Date(),
+  allowedTaskKeys?: ReadonlySet<string>,
 ): GlobalTaskRecommendation | null {
   const today = dateKey(now);
   const candidates: GlobalTaskRecommendation[] = [];
@@ -101,6 +102,8 @@ export function recommendAcrossAssignments(
     const urgency = Math.max(0, 35 - Math.min(35, daysRemaining * 2.5));
     for (const task of assignment.subtasks) {
       if (
+        (allowedTaskKeys &&
+          !allowedTaskKeys.has(`${assignment.id}::${task.id}`)) ||
         task.status === "completed" ||
         task.status === "blocked" ||
         (task.postponedUntil && task.postponedUntil > today) ||

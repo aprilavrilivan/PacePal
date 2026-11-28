@@ -482,16 +482,84 @@ export function PacePalApp() {
     assignments.find((item) => item.id === appState.selectedAssignmentId) ??
     assignments[0] ??
     null;
-  const completedCount =
-    assignment?.subtasks.filter((subtask) => subtask.status === "completed")
-      .length ?? 0;
-  const recommendation = useMemo(
+  const todayKey = currentDateKey();
+  const globalSchedule = useMemo(
+    () =>
+      assignments
+        .flatMap((item) =>
+          item.schedule.map((block) => ({ assignment: item, block })),
+        )
+        .sort(
+          (left, right) =>
+            left.block.date.localeCompare(right.block.date) ||
+            left.block.order - right.block.order,
+        ),
+    [assignments],
+  );
+  const todayBlocks = useMemo(
+    () => globalSchedule.filter(({ block }) => block.date === todayKey),
+    [globalSchedule, todayKey],
+  );
+  const todayTaskKeys = useMemo(
+    () =>
+      new Set(
+        todayBlocks.map(
+          ({ assignment: item, block }) => `${item.id}::${block.subtaskId}`,
+        ),
+      ),
+    [todayBlocks],
+  );
+  const todayAssignmentOptions = useMemo(() => {
+    const assignmentIds = new Set(
+      todayBlocks.map(({ assignment: item }) => item.id),
+    );
+    return assignments.filter((item) => assignmentIds.has(item.id));
+  }, [assignments, todayBlocks]);
+  const dailyRecommendation = useMemo(
     () =>
       recommendAcrossAssignments(
         assignments,
         assignment?.checkIn ?? { availableMinutes: 30, energy: "medium" },
+        new Date(),
+        todayTaskKeys,
       ),
-    [assignment?.checkIn, assignments],
+    [assignment?.checkIn, assignments, todayTaskKeys],
+  );
+  const storedFocusAssignmentId =
+    appState.focusSelection?.date === todayKey &&
+    todayAssignmentOptions.some(
+      (item) => item.id === appState.focusSelection?.assignmentId,
+    )
+      ? appState.focusSelection.assignmentId
+      : null;
+  const focusAssignmentId =
+    storedFocusAssignmentId ??
+    dailyRecommendation?.assignment.id ??
+    todayAssignmentOptions[0]?.id ??
+    null;
+  const focusAssignment =
+    assignments.find((item) => item.id === focusAssignmentId) ?? null;
+  const focusTaskKeys = useMemo(
+    () =>
+      new Set(
+        todayBlocks
+          .filter(({ assignment: item }) => item.id === focusAssignmentId)
+          .map(
+            ({ assignment: item, block }) => `${item.id}::${block.subtaskId}`,
+          ),
+      ),
+    [focusAssignmentId, todayBlocks],
+  );
+  const recommendation = useMemo(
+    () =>
+      recommendAcrossAssignments(
+        assignments,
+        focusAssignment?.checkIn ??
+          assignment?.checkIn ?? { availableMinutes: 30, energy: "medium" },
+        new Date(),
+        focusTaskKeys,
+      ),
+    [assignment?.checkIn, assignments, focusAssignment?.checkIn, focusTaskKeys],
   );
 
   function updateAssignment(
@@ -515,6 +583,15 @@ export function PacePalApp() {
     setAppState((current) => ({ ...current, selectedAssignmentId: id }));
     setDashboardView(view);
     setScreen("dashboard");
+  }
+
+  function selectFocusAssignment(id: string) {
+    setAppState((current) => ({
+      ...current,
+      focusSelection: { assignmentId: id, date: currentDateKey() },
+    }));
+    setManualRecommendation(null);
+    setRecommendationPickerOpen(false);
   }
 
   function openAccount() {
@@ -944,7 +1021,22 @@ export function PacePalApp() {
         ? null
         : current,
     );
-    toggleCompleted(id, assignmentId);
+    const now = new Date();
+    updateAssignment(
+      (current) => ({
+        ...current,
+        subtasks: current.subtasks.map((subtask) =>
+          subtask.id === id
+            ? {
+                ...settleActiveTime(subtask, now),
+                postponedUntil: null,
+                status: "completed",
+              }
+            : subtask,
+        ),
+      }),
+      assignmentId,
+    );
   }
 
   function splitBlockedTask(id: string, assignmentId = assignment?.id) {
@@ -1937,36 +2029,27 @@ export function PacePalApp() {
     : null;
   const manualRecommendedTask = manualRecommendedAssignment?.subtasks.find(
     (task) =>
+      manualRecommendedAssignment.id === focusAssignmentId &&
+      focusTaskKeys.has(`${manualRecommendedAssignment.id}::${task.id}`) &&
       task.id === manualRecommendation?.subtaskId &&
-      task.status !== "completed",
+      task.status !== "completed" &&
+      task.status !== "blocked",
   );
   const recommendedTask = manualRecommendedTask ?? recommendation?.task ?? null;
   const recommendedAssignment =
     (manualRecommendedTask ? manualRecommendedAssignment : null) ??
     recommendation?.assignment ??
+    focusAssignment ??
     assignment;
   const recommendedBlock = recommendedTask
     ? (recommendedAssignment.schedule.find(
         (block) =>
-          block.subtaskId === recommendedTask.id &&
-          block.date >= currentDateKey(),
+          block.subtaskId === recommendedTask.id && block.date === todayKey,
       ) ?? null)
     : null;
   const remainingMinutes = assignment.subtasks
     .filter((task) => task.status !== "completed")
     .reduce((total, task) => total + task.estimatedMinutes, 0);
-  const globalSchedule = assignments
-    .flatMap((item) =>
-      item.schedule.map((block) => ({ assignment: item, block })),
-    )
-    .sort(
-      (left, right) =>
-        left.block.date.localeCompare(right.block.date) ||
-        left.block.order - right.block.order,
-    );
-  const todayBlocks = globalSchedule.filter(
-    ({ block }) => block.date === currentDateKey(),
-  );
   const pendingTaskOptions = assignments.flatMap((item) =>
     item.subtasks
       .filter(
@@ -1974,6 +2057,29 @@ export function PacePalApp() {
       )
       .map((task) => ({ assignment: item, task })),
   );
+  const focusTodayTaskIds = new Set(
+    todayBlocks
+      .filter(({ assignment: item }) => item.id === focusAssignmentId)
+      .map(({ block }) => block.subtaskId),
+  );
+  const focusTodayTasks =
+    focusAssignment?.subtasks.filter((task) =>
+      focusTodayTaskIds.has(task.id),
+    ) ?? [];
+  const todayFocusTaskOptions = todayBlocks
+    .filter(({ assignment: item }) => item.id === focusAssignmentId)
+    .map(({ block }) =>
+      focusAssignment?.subtasks.find((task) => task.id === block.subtaskId),
+    )
+    .filter(
+      (task): task is Subtask =>
+        Boolean(task) &&
+        task?.status !== "completed" &&
+        task?.status !== "blocked",
+    );
+  const focusTodayCompleted =
+    focusTodayTasks.length > 0 &&
+    focusTodayTasks.every((task) => task.status === "completed");
   const recommendedTaskKey = recommendedTask
     ? `${recommendedAssignment.id}::${recommendedTask.id}`
     : null;
@@ -1986,14 +2092,14 @@ export function PacePalApp() {
     : recommendedTask?.status === "in_progress" && recommendedTask.activeSince
       ? {
           assignmentId: recommendedAssignment.id,
-          remainingSeconds: assignment.checkIn.availableMinutes * 60,
+          remainingSeconds: recommendedAssignment.checkIn.availableMinutes * 60,
           startedAt: recommendedTask.activeSince,
           subtaskId: recommendedTask.id,
         }
       : null;
   const focusRemainingSeconds = activeFocusTimer
     ? remainingFocusSeconds(activeFocusTimer, clockTick)
-    : assignment.checkIn.availableMinutes * 60;
+    : recommendedAssignment.checkIn.availableMinutes * 60;
   const focusTimerRunning =
     recommendedTask?.status === "in_progress" &&
     Boolean(activeFocusTimer?.startedAt);
@@ -2126,6 +2232,32 @@ export function PacePalApp() {
                 </div>
               ) : (
                 <>
+                  {todayAssignmentOptions.length > 0 ? (
+                    <div className="focus-panel mb-4 flex flex-col gap-3 rounded-[1.5rem] px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
+                      <label
+                        className="text-sm font-semibold text-slate-500"
+                        htmlFor="focus-assignment"
+                      >
+                        今日专注项目
+                      </label>
+                      <select
+                        aria-label="今日专注项目"
+                        className="min-h-12 w-full rounded-2xl border border-white/90 bg-white/85 px-4 py-2.5 text-base font-semibold text-slate-900 shadow-[0_8px_24px_rgba(67,56,126,0.1),inset_0_1px_0_white] backdrop-blur-xl transition outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/15 sm:w-auto sm:min-w-64"
+                        id="focus-assignment"
+                        onChange={(event) =>
+                          selectFocusAssignment(event.target.value)
+                        }
+                        value={focusAssignmentId ?? ""}
+                      >
+                        {todayAssignmentOptions.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+
                   {recommendedTask ? (
                     <div className="grid min-h-[34rem] gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(32rem,1.18fr)] lg:items-stretch">
                       <div className="focus-panel hover-lift flex h-full flex-col justify-center rounded-[1.75rem] p-7 sm:p-9 lg:p-10">
@@ -2159,7 +2291,7 @@ export function PacePalApp() {
                               startFocusTask(
                                 recommendedTask.id,
                                 recommendedAssignment.id,
-                                assignment.checkIn.availableMinutes,
+                                recommendedAssignment.checkIn.availableMinutes,
                               )
                             }
                             type="button"
@@ -2217,16 +2349,14 @@ export function PacePalApp() {
                               value=""
                             >
                               <option value="">选择一个待完成子任务</option>
-                              {pendingTaskOptions.map(
-                                ({ assignment: item, task }) => (
-                                  <option
-                                    key={`${item.id}-${task.id}`}
-                                    value={`${item.id}::${task.id}`}
-                                  >
-                                    {item.title} · {task.title}
-                                  </option>
-                                ),
-                              )}
+                              {todayFocusTaskOptions.map((task) => (
+                                <option
+                                  key={`${focusAssignmentId}-${task.id}`}
+                                  value={`${focusAssignmentId}::${task.id}`}
+                                >
+                                  {task.title}
+                                </option>
+                              ))}
                             </select>
                           </div>
                         ) : null}
@@ -2242,17 +2372,22 @@ export function PacePalApp() {
                   ) : (
                     <div className="min-h-[26rem] p-8 sm:p-10">
                       <h2 className="text-2xl font-semibold text-slate-950">
-                        {completedCount === assignment.subtasks.length
-                          ? "当前计划已完成"
+                        {focusTodayCompleted
+                          ? "今日该项目已完成"
                           : "当前没有可开始的任务"}
                       </h2>
-                      {assignment.subtasks
+                      {focusTodayTasks
                         .filter((task) => task.status === "blocked")
                         .map((task) => (
                           <button
                             className={`${secondaryButtonClassName} mt-5`}
                             key={task.id}
-                            onClick={() => splitBlockedTask(task.id)}
+                            onClick={() =>
+                              splitBlockedTask(
+                                task.id,
+                                focusAssignmentId ?? undefined,
+                              )
+                            }
                             type="button"
                           >
                             拆小一步
@@ -2270,7 +2405,10 @@ export function PacePalApp() {
                           onChange={(event) =>
                             updateFocusBudget(Number(event.target.value))
                           }
-                          value={assignment.checkIn.availableMinutes}
+                          value={
+                            focusAssignment?.checkIn.availableMinutes ??
+                            assignment.checkIn.availableMinutes
+                          }
                         >
                           <option value={15}>15 分钟</option>
                           <option value={30}>30 分钟</option>
@@ -2287,7 +2425,10 @@ export function PacePalApp() {
                               energy: event.target.value as Energy,
                             })
                           }
-                          value={assignment.checkIn.energy}
+                          value={
+                            focusAssignment?.checkIn.energy ??
+                            assignment.checkIn.energy
+                          }
                         >
                           <option value="low">较低</option>
                           <option value="medium">正常</option>

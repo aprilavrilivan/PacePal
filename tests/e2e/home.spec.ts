@@ -299,7 +299,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
 
   await page.getByLabel("计划用时").selectOption("30");
   await page.getByRole("button", { name: "手动选择" }).click();
-  await page.getByLabel("选择子任务").selectOption({ index: 2 });
+  await page.getByLabel("选择子任务").selectOption({ index: 1 });
   await page.getByRole("button", { exact: true, name: "开始" }).click();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
@@ -523,6 +523,153 @@ test("keeps multiple assignments and lets the user switch between them", async (
   await expect(page.getByText("课程论文").first()).toBeVisible();
 
   await expect(page.getByText("还没有任务拆解")).toBeVisible();
+});
+
+test("keeps focus recommendations inside the selected project's daily tasks", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const now = new Date();
+    const dateKey = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const today = dateKey(now);
+    const tomorrowDate = new Date(now);
+    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+    const tomorrow = dateKey(tomorrowDate);
+    const deadlineDate = new Date(now);
+    deadlineDate.setDate(deadlineDate.getDate() + 7);
+    const deadline = `${dateKey(deadlineDate)}T18:00`;
+    const task = (id: string, title: string, dependencies: string[] = []) => ({
+      actualMinutes: 0,
+      activeSince: null,
+      completionCriteria: `${title}已完成`,
+      dependencies,
+      description: title,
+      difficulty: "medium",
+      estimatedMinutes: 30,
+      id,
+      postponedUntil: null,
+      status: "todo",
+      title,
+    });
+    const assignment = (
+      id: string,
+      title: string,
+      priority: "low" | "medium" | "high",
+      tasks: ReturnType<typeof task>[],
+      dates: string[],
+    ) => ({
+      chatMessages: [],
+      checkIn: { availableMinutes: 30, energy: "medium" },
+      createdAt: now.toISOString(),
+      deadline,
+      deliverable: "",
+      id,
+      priority,
+      requirements: "",
+      schedule: tasks.map((item, index) => ({
+        date: dates[index]!,
+        durationMinutes: item.estimatedMinutes,
+        id: `block-${item.id}`,
+        locked: true,
+        order: index,
+        subtaskId: item.id,
+      })),
+      scheduleNotice: "",
+      scheduleVersion: 3,
+      status: "scheduled",
+      subtasks: tasks,
+      title,
+    });
+    const actTasks = [
+      task("act-1", "完成 ACT 今日练习"),
+      task("act-2", "复盘 ACT 今日错题", ["act-1"]),
+    ];
+    const finTasks = [
+      task("fin-1", "整理 FIN 今日资料"),
+      task("fin-2", "完成 FIN 今日草稿", ["fin-1"]),
+      task("fin-3", "校对 FIN 明日内容", ["fin-2"]),
+    ];
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      "pacepal:app-state:v1",
+      JSON.stringify({
+        assignments: [
+          assignment("act", "ACT", "high", actTasks, [today, today]),
+          assignment("fin", "FIN", "medium", finTasks, [
+            today,
+            today,
+            tomorrow,
+          ]),
+        ],
+        focusSelection: null,
+        selectedAssignmentId: "act",
+        version: 2,
+      }),
+    );
+  });
+  await page.reload();
+  await page.getByRole("button", { exact: true, name: "专注" }).click();
+
+  const projectSelector = page.getByLabel("今日专注项目");
+  await expect(projectSelector).toHaveValue("act");
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+  ).toBeVisible();
+
+  await projectSelector.selectOption("fin");
+  await expect(
+    page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "手动选择" }).click();
+  await expect(page.getByLabel("选择子任务").locator("option")).toHaveText([
+    "选择一个待完成子任务",
+    "整理 FIN 今日资料",
+    "完成 FIN 今日草稿",
+  ]);
+  await page.getByRole("button", { name: "手动选择" }).click();
+
+  await page.getByRole("button", { exact: true, name: "完成" }).click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = JSON.parse(
+          window.localStorage.getItem("pacepal:app-state:v1") ?? "{}",
+        ) as { focusSelection?: { assignmentId?: string } };
+        return state.focusSelection?.assignmentId;
+      }),
+    )
+    .toBe("fin");
+
+  await page.reload();
+  await page.getByRole("button", { exact: true, name: "专注" }).click();
+  await expect(projectSelector).toHaveValue("fin");
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { exact: true, name: "完成" }).click();
+  await expect(
+    page.getByText("今日该项目已完成", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("校对 FIN 明日内容", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+  ).toHaveCount(0);
+
+  await projectSelector.selectOption("act");
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+  ).toBeVisible();
 });
 
 test("grows busy calendar weeks, supports drag scheduling and ordering, and distinguishes weekends", async ({

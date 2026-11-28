@@ -67,6 +67,7 @@ describe("local state ownership", () => {
     expect(state.version).toBe(2);
     expect(state.assignments).toHaveLength(1);
     expect(state.selectedAssignmentId).toBe("assignment-1");
+    expect(state.focusSelection).toBeNull();
     expect(state.assignments[0]?.checkIn).toEqual({
       availableMinutes: 30,
       energy: "medium",

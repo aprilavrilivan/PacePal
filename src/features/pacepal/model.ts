@@ -103,6 +103,13 @@ const currentAppStateSchema = z.object({
   version: z.literal(2),
   assignments: z.array(assignmentSchema),
   selectedAssignmentId: z.string().nullable(),
+  focusSelection: z
+    .object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      assignmentId: z.string().min(1),
+    })
+    .nullable()
+    .default(null),
 });
 
 export const appStateSchema = z
@@ -113,6 +120,7 @@ export const appStateSchema = z
       version: 2 as const,
       assignments: state.assignment ? [state.assignment] : [],
       selectedAssignmentId: state.assignment?.id ?? null,
+      focusSelection: null,
     };
   });
 
@@ -131,4 +139,5 @@ export const emptyAppState: AppState = {
   version: 2,
   assignments: [],
   selectedAssignmentId: null,
+  focusSelection: null,
 };
