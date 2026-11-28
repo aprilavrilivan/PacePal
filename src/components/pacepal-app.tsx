@@ -2678,7 +2678,7 @@ export function PacePalApp() {
                             style={{ width: `${progress}%` }}
                           />
                         </span>
-                        <span className="w-11 text-right text-xs font-semibold text-slate-500 tabular-nums">
+                        <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
                           {item.subtasks.length > 0
                             ? `${done}/${item.subtasks.length}`
                             : "待拆解"}
@@ -2919,7 +2919,7 @@ export function PacePalApp() {
               {taskAdjustmentMode === "ai" ? (
                 <aside
                   aria-label="AI 对话调整"
-                  className={`${surfaceClassName} flex min-h-[620px] flex-col overflow-hidden xl:sticky xl:top-6 xl:h-[42rem] xl:min-h-0`}
+                  className={`${surfaceClassName} flex min-h-[620px] flex-col overflow-hidden xl:h-[42rem] xl:min-h-0`}
                   id="task-ai-panel"
                 >
                   <div className="flex items-center justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_85%_0%,rgba(99,102,241,0.25),transparent_18rem),linear-gradient(135deg,#171a2d,#101326)] px-5 py-4 text-white sm:px-6">

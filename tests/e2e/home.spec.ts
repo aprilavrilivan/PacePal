@@ -381,10 +381,14 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   const breakdownPanel = assistantPanel.locator(
     "xpath=preceding-sibling::ul[1]",
   );
+  await page.mouse.wheel(0, 300);
   const assistantBounds = await assistantPanel.boundingBox();
   const breakdownBounds = await breakdownPanel.boundingBox();
   expect(assistantBounds).not.toBeNull();
   expect(breakdownBounds).not.toBeNull();
+  expect(Math.abs(assistantBounds!.y - breakdownBounds!.y)).toBeLessThanOrEqual(
+    1,
+  );
   expect(
     Math.abs(assistantBounds!.height - breakdownBounds!.height),
   ).toBeLessThanOrEqual(1);
