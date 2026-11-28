@@ -587,8 +587,9 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
       task("act-2", "复盘 ACT 今日错题", ["act-1"]),
     ];
     const finTasks = [
-      task("fin-1", "整理 FIN 今日资料"),
-      task("fin-2", "完成 FIN 今日草稿", ["fin-1"]),
+      task("fin-prerequisite", "FIN 未排入今日的前置项"),
+      task("fin-1", "整理 FIN 今日资料", ["fin-prerequisite"]),
+      task("fin-2", "完成 FIN 今日草稿", ["fin-prerequisite", "fin-1"]),
       task("fin-3", "校对 FIN 明日内容", ["fin-2"]),
     ];
     window.localStorage.clear();
@@ -598,6 +599,7 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
         assignments: [
           assignment("act", "ACT", "high", actTasks, [today, today]),
           assignment("fin", "FIN", "medium", finTasks, [
+            tomorrow,
             today,
             today,
             tomorrow,

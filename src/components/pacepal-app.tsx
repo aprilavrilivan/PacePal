@@ -25,7 +25,10 @@ import {
   type Energy,
   type Subtask,
 } from "@/features/pacepal/model";
-import { recommendAcrossAssignments } from "@/features/pacepal/execution";
+import {
+  recommendAcrossAssignments,
+  recommendDailyTask,
+} from "@/features/pacepal/execution";
 import {
   mergeValidatedPlan,
   PlanningClientError,
@@ -552,14 +555,14 @@ export function PacePalApp() {
   );
   const recommendation = useMemo(
     () =>
-      recommendAcrossAssignments(
-        assignments,
-        focusAssignment?.checkIn ??
-          assignment?.checkIn ?? { availableMinutes: 30, energy: "medium" },
-        new Date(),
-        focusTaskKeys,
-      ),
-    [assignment?.checkIn, assignments, focusAssignment?.checkIn, focusTaskKeys],
+      focusAssignment
+        ? recommendDailyTask(
+            focusAssignment,
+            focusAssignment.checkIn,
+            focusTaskKeys,
+          )
+        : null,
+    [focusAssignment, focusTaskKeys],
   );
 
   function updateAssignment(
@@ -2066,17 +2069,13 @@ export function PacePalApp() {
     focusAssignment?.subtasks.filter((task) =>
       focusTodayTaskIds.has(task.id),
     ) ?? [];
-  const todayFocusTaskOptions = todayBlocks
-    .filter(({ assignment: item }) => item.id === focusAssignmentId)
-    .map(({ block }) =>
-      focusAssignment?.subtasks.find((task) => task.id === block.subtaskId),
-    )
-    .filter(
-      (task): task is Subtask =>
-        Boolean(task) &&
-        task?.status !== "completed" &&
-        task?.status !== "blocked",
-    );
+  const todayFocusTaskOptions =
+    focusAssignment?.subtasks.filter(
+      (task) =>
+        focusTodayTaskIds.has(task.id) &&
+        task.status !== "completed" &&
+        task.status !== "blocked",
+    ) ?? [];
   const focusTodayCompleted =
     focusTodayTasks.length > 0 &&
     focusTodayTasks.every((task) => task.status === "completed");

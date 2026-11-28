@@ -149,3 +149,26 @@ export function recommendAcrossAssignments(
 
   return candidates.sort((left, right) => right.score - left.score)[0] ?? null;
 }
+
+export function recommendDailyTask(
+  assignment: Assignment,
+  checkIn: CheckIn,
+  allowedTaskKeys: ReadonlySet<string>,
+): GlobalTaskRecommendation | null {
+  const task = assignment.subtasks.find(
+    (item) =>
+      allowedTaskKeys.has(`${assignment.id}::${item.id}`) &&
+      item.status !== "completed" &&
+      item.status !== "blocked",
+  );
+  if (!task) return null;
+
+  return {
+    assignment,
+    isPartial: task.estimatedMinutes > checkIn.availableMinutes,
+    reasons: [],
+    score: 0,
+    suggestedMinutes: Math.min(task.estimatedMinutes, checkIn.availableMinutes),
+    task,
+  };
+}

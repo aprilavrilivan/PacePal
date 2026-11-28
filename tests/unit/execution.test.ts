@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   recommendAcrossAssignments,
+  recommendDailyTask,
   recommendNextTask,
 } from "@/features/pacepal/execution";
 import type { Assignment, Subtask } from "@/features/pacepal/model";
@@ -111,5 +112,38 @@ describe("recommendAcrossAssignments", () => {
       assignment: { id: "fin" },
       task: { id: "fin-task" },
     });
+  });
+});
+
+describe("recommendDailyTask", () => {
+  it("uses the project subtask order for work explicitly scheduled today", () => {
+    const project = assignment(
+      "project",
+      "medium",
+      "2026-12-20T18:00:00.000Z",
+      baseTask,
+    );
+    project.subtasks = [
+      {
+        ...baseTask,
+        dependencies: ["unfinished-prerequisite"],
+        id: "first-today",
+        title: "First today",
+      },
+      {
+        ...baseTask,
+        id: "second-today",
+        status: "in_progress",
+        title: "Second today",
+      },
+    ];
+
+    const result = recommendDailyTask(
+      project,
+      { availableMinutes: 30, energy: "medium" },
+      new Set(["project::first-today", "project::second-today"]),
+    );
+
+    expect(result?.task.id).toBe("first-today");
   });
 });
