@@ -237,9 +237,13 @@ select {
   pointer-events: none;
 }
 
-.premium-task-card > * {
+.premium-task-card > button {
   position: relative;
   z-index: 1;
+}
+
+.premium-task-card > label {
+  z-index: 2;
 }
 
 .ambient-float {

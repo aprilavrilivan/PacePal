@@ -114,6 +114,11 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function formatCompactDate(value: string) {
+  const date = new Date(value);
+  return `${date.getMonth() + 1}.${date.getDate()}`;
+}
+
 function formatScheduleDate(value: string) {
   return new Intl.DateTimeFormat("zh-CN", {
     month: "short",
@@ -2634,33 +2639,30 @@ export function PacePalApp() {
                       onClick={() => selectAssignment(item.id, "tasks")}
                       type="button"
                     >
-                      <span className="pr-28 text-lg font-semibold text-slate-950">
+                      <span className="pr-36 text-lg font-semibold text-slate-950">
                         {item.title}
                       </span>
-                      <span className="mt-auto flex w-full items-center justify-between gap-3 pt-5 text-sm font-semibold text-slate-500">
-                        <span>截止 {formatDate(item.deadline)}</span>
-                        <span>
-                          {item.subtasks.length > 0
-                            ? `${done}/${item.subtasks.length}`
-                            : "待拆解"}
-                        </span>
-                      </span>
-                      <span
-                        aria-label={`${item.title}截止倒计时`}
-                        aria-valuemax={100}
-                        aria-valuemin={0}
-                        aria-valuenow={deadlineProgress}
-                        className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/65 shadow-inner"
-                        role="progressbar"
-                      >
+                      <span className="mt-auto flex w-full items-center gap-3 pt-6">
                         <span
-                          className={`block h-full rounded-full transition-[width] ${
-                            deadlineProgress <= 25
-                              ? "bg-gradient-to-r from-rose-500 to-orange-400"
-                              : "bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500"
-                          }`}
-                          style={{ width: `${deadlineProgress}%` }}
-                        />
+                          aria-label={`${item.title}截止倒计时`}
+                          aria-valuemax={100}
+                          aria-valuemin={0}
+                          aria-valuenow={deadlineProgress}
+                          className="flex h-1.5 flex-1 justify-end overflow-hidden rounded-full bg-slate-200/65 shadow-inner"
+                          role="progressbar"
+                        >
+                          <span
+                            className={`block h-full rounded-full transition-[width] ${
+                              deadlineProgress <= 25
+                                ? "bg-gradient-to-r from-rose-500 to-orange-400"
+                                : "bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500"
+                            }`}
+                            style={{ width: `${deadlineProgress}%` }}
+                          />
+                        </span>
+                        <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
+                          {formatCompactDate(item.deadline)}
+                        </span>
                       </span>
                       <span className="mt-3 flex w-full items-center gap-3">
                         <span
@@ -2676,8 +2678,10 @@ export function PacePalApp() {
                             style={{ width: `${progress}%` }}
                           />
                         </span>
-                        <span className="w-9 text-right text-xs font-semibold text-slate-500">
-                          {progress}%
+                        <span className="w-11 text-right text-xs font-semibold text-slate-500 tabular-nums">
+                          {item.subtasks.length > 0
+                            ? `${done}/${item.subtasks.length}`
+                            : "待拆解"}
                         </span>
                       </span>
                     </button>
@@ -2756,14 +2760,18 @@ export function PacePalApp() {
               </div>
             </div>
             <div
-              className={`mt-5 grid items-start gap-5 ${
+              className={`mt-5 grid gap-5 ${
                 taskAdjustmentMode === "ai"
                   ? "xl:grid-cols-[minmax(0,1fr)_minmax(24rem,0.78fr)]"
                   : ""
               }`}
             >
               <ul
-                className={`${surfaceClassName} divide-y divide-slate-100 overflow-hidden`}
+                className={`${surfaceClassName} divide-y divide-slate-100 overflow-hidden ${
+                  taskAdjustmentMode === "ai"
+                    ? "xl:h-[42rem] xl:overflow-y-auto"
+                    : ""
+                }`}
                 id={
                   taskAdjustmentMode === "manual"
                     ? "manual-task-editor"
@@ -2911,7 +2919,7 @@ export function PacePalApp() {
               {taskAdjustmentMode === "ai" ? (
                 <aside
                   aria-label="AI 对话调整"
-                  className={`${surfaceClassName} flex min-h-[620px] flex-col overflow-hidden xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)]`}
+                  className={`${surfaceClassName} flex min-h-[620px] flex-col overflow-hidden xl:sticky xl:top-6 xl:h-[42rem] xl:min-h-0`}
                   id="task-ai-panel"
                 >
                   <div className="flex items-center justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_85%_0%,rgba(99,102,241,0.25),transparent_18rem),linear-gradient(135deg,#171a2d,#101326)] px-5 py-4 text-white sm:px-6">

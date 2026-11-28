@@ -352,11 +352,42 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(
     page.getByRole("progressbar", { name: "媒介研究课程论文截止倒计时" }),
   ).toBeVisible();
-  await expect(page.getByLabel("媒介研究课程论文优先级")).toHaveValue("medium");
+  const deadlineProgress = page.getByRole("progressbar", {
+    name: "媒介研究课程论文截止倒计时",
+  });
+  await expect(deadlineProgress).toHaveCSS("justify-content", "flow-end");
+  await expect(
+    page.getByText(`${deadline.getMonth() + 1}.${deadline.getDate()}`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const taskCardPriority = page.getByLabel("媒介研究课程论文优先级");
+  await expect(taskCardPriority).toBeVisible();
+  await expect(taskCardPriority).toHaveValue("medium");
+  const priorityBounds = await taskCardPriority.boundingBox();
+  const taskCardBounds = await taskCardPriority
+    .locator("xpath=ancestor::article")
+    .boundingBox();
+  expect(priorityBounds).not.toBeNull();
+  expect(taskCardBounds).not.toBeNull();
+  expect(priorityBounds!.y).toBeGreaterThanOrEqual(taskCardBounds!.y);
+  expect(priorityBounds!.y + priorityBounds!.height).toBeLessThanOrEqual(
+    taskCardBounds!.y + taskCardBounds!.height,
+  );
   const assistantPanel = page.getByRole("complementary", {
     name: "AI 对话调整",
   });
   await expect(assistantPanel).toBeVisible();
+  const breakdownPanel = assistantPanel.locator(
+    "xpath=preceding-sibling::ul[1]",
+  );
+  const assistantBounds = await assistantPanel.boundingBox();
+  const breakdownBounds = await breakdownPanel.boundingBox();
+  expect(assistantBounds).not.toBeNull();
+  expect(breakdownBounds).not.toBeNull();
+  expect(
+    Math.abs(assistantBounds!.height - breakdownBounds!.height),
+  ).toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: "AI任务调整" }).click();
   await expect(assistantPanel).toBeHidden();
   await page.getByRole("button", { name: "AI任务调整" }).click();
