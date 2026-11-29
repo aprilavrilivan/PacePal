@@ -2812,46 +2812,56 @@ export function PacePalApp() {
                       <span className="pr-36 text-lg font-semibold text-slate-950">
                         {item.title}
                       </span>
-                      <span className="mt-auto flex w-full items-center gap-3 pt-6">
-                        <span
-                          aria-label={`${item.title}截止倒计时`}
-                          aria-valuemax={100}
-                          aria-valuemin={0}
-                          aria-valuenow={deadlineProgress}
-                          className="flex h-1.5 flex-1 justify-end overflow-hidden rounded-full bg-slate-200/65 shadow-inner"
-                          role="progressbar"
-                        >
-                          <span
-                            className={`block h-full rounded-full transition-[width] ${
-                              deadlineProgress <= 25
-                                ? "bg-gradient-to-r from-rose-500 to-orange-400"
-                                : "bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500"
-                            }`}
-                            style={{ width: `${deadlineProgress}%` }}
-                          />
+                      <span className="mt-auto block w-full pt-5">
+                        <span className="mb-2 block text-sm font-medium text-slate-500">
+                          剩余时间
                         </span>
-                        <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
-                          {formatCompactDate(item.deadline)}
+                        <span className="flex w-full items-center gap-3">
+                          <span
+                            aria-label={`${item.title}截止倒计时`}
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={deadlineProgress}
+                            className="flex h-1.5 flex-1 justify-end overflow-hidden rounded-full bg-slate-200/65 shadow-inner"
+                            role="progressbar"
+                          >
+                            <span
+                              className={`block h-full rounded-full transition-[width] ${
+                                deadlineProgress <= 25
+                                  ? "bg-gradient-to-r from-rose-500 to-orange-400"
+                                  : "bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500"
+                              }`}
+                              style={{ width: `${deadlineProgress}%` }}
+                            />
+                          </span>
+                          <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
+                            {formatCompactDate(item.deadline)}
+                          </span>
                         </span>
                       </span>
-                      <span className="mt-3 flex w-full items-center gap-3">
-                        <span
-                          aria-label={`${item.title}完成进度`}
-                          aria-valuemax={100}
-                          aria-valuemin={0}
-                          aria-valuenow={progress}
-                          className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200/70"
-                          role="progressbar"
-                        >
-                          <span
-                            className="block h-full rounded-full bg-[#5b55df] transition-[width]"
-                            style={{ width: `${progress}%` }}
-                          />
+                      <span className="mt-3 block w-full">
+                        <span className="mb-2 block text-sm font-medium text-slate-500">
+                          任务进度
                         </span>
-                        <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
-                          {item.subtasks.length > 0
-                            ? `${done}/${item.subtasks.length}`
-                            : "待拆解"}
+                        <span className="flex w-full items-center gap-3">
+                          <span
+                            aria-label={`${item.title}完成进度`}
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={progress}
+                            className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200/70"
+                            role="progressbar"
+                          >
+                            <span
+                              className="block h-full rounded-full bg-[#5b55df] transition-[width]"
+                              style={{ width: `${progress}%` }}
+                            />
+                          </span>
+                          <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
+                            {item.subtasks.length > 0
+                              ? `${done}/${item.subtasks.length}`
+                              : "待拆解"}
+                          </span>
                         </span>
                       </span>
                     </button>
