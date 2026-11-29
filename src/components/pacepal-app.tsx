@@ -12,6 +12,7 @@ import {
 
 import { CalendarMonthView } from "@/components/calendar-month-view";
 import { FlipCountdown } from "@/components/flip-countdown";
+import { assignmentColors } from "@/features/pacepal/assignment-colors";
 import {
   loadCloudState,
   saveCloudState,
@@ -481,6 +482,13 @@ export function PacePalApp() {
   }, [appState, cloudReady, hydrated, userId]);
 
   const assignments = appState.assignments;
+  const assignmentColorsById = useMemo(
+    () =>
+      new Map(
+        assignments.map((item, index) => [item.id, assignmentColors(index)]),
+      ),
+    [assignments],
+  );
   const assignment =
     assignments.find((item) => item.id === appState.selectedAssignmentId) ??
     assignments[0] ??
@@ -2154,20 +2162,6 @@ export function PacePalApp() {
             </option>
           ))}
         </select>
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-slate-500"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <path
-            d="m7 10 5 5 5-5"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-          />
-        </svg>
       </div>
     ) : null;
   const viewTitles: Record<DashboardView, string> = {
@@ -2528,7 +2522,7 @@ export function PacePalApp() {
 
                   {todayPlanEditing ? (
                     <div className="mt-5">
-                      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      <ul className="space-y-2.5">
                         {todayPlanDraft.map((draft, index) => {
                           const item = assignments.find(
                             (candidate) => candidate.id === draft.assignmentId,
@@ -2537,17 +2531,33 @@ export function PacePalApp() {
                             (candidate) => candidate.id === draft.subtaskId,
                           );
                           if (!item || !task) return null;
+                          const colors =
+                            assignmentColorsById.get(item.id) ??
+                            assignmentColors(0);
                           return (
                             <li
-                              className="grid gap-3 px-4 py-4"
+                              className="grid gap-3 rounded-2xl border px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]"
+                              data-today-project-color={item.id}
                               key={draft.blockId}
+                              style={{
+                                backgroundColor: colors.background,
+                                borderColor: colors.border,
+                              }}
                             >
                               <span className="min-w-0">
                                 <span className="block truncate font-semibold text-slate-900">
                                   {task.title}
                                 </span>
-                                <span className="mt-1 block truncate text-sm font-medium text-slate-500">
-                                  {item.title}
+                                <span
+                                  className="mt-1 flex items-center gap-1.5 truncate text-sm font-medium"
+                                  style={{ color: colors.text }}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-1.5 shrink-0 rounded-full"
+                                    style={{ backgroundColor: colors.dot }}
+                                  />
+                                  <span className="truncate">{item.title}</span>
                                 </span>
                               </span>
                               <label className="flex items-center gap-2 text-sm font-medium text-slate-500">
@@ -2643,27 +2653,48 @@ export function PacePalApp() {
                     </div>
                   ) : (
                     <>
-                      <ul className="mt-4 divide-y divide-slate-100">
-                        {todayBlocks.map(({ assignment: item, block }) => (
-                          <li
-                            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3.5"
-                            key={`${item.id}-${block.id}`}
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate font-semibold text-slate-800">
-                                {item.subtasks.find(
-                                  (task) => task.id === block.subtaskId,
-                                )?.title ?? "任务"}
+                      <ul className="mt-4 space-y-2.5">
+                        {todayBlocks.map(({ assignment: item, block }) => {
+                          const colors =
+                            assignmentColorsById.get(item.id) ??
+                            assignmentColors(0);
+                          return (
+                            <li
+                              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]"
+                              data-today-project-color={item.id}
+                              key={`${item.id}-${block.id}`}
+                              style={{
+                                backgroundColor: colors.background,
+                                borderColor: colors.border,
+                              }}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold text-slate-800">
+                                  {item.subtasks.find(
+                                    (task) => task.id === block.subtaskId,
+                                  )?.title ?? "任务"}
+                                </span>
+                                <span
+                                  className="flex items-center gap-1.5 truncate text-sm font-medium"
+                                  style={{ color: colors.text }}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-1.5 shrink-0 rounded-full"
+                                    style={{ backgroundColor: colors.dot }}
+                                  />
+                                  <span className="truncate">{item.title}</span>
+                                </span>
                               </span>
-                              <span className="block truncate text-sm font-medium text-slate-400">
-                                {item.title}
+                              <span
+                                className="text-sm font-semibold"
+                                style={{ color: colors.text }}
+                              >
+                                {block.durationMinutes} 分钟
                               </span>
-                            </span>
-                            <span className="text-sm font-medium text-slate-400">
-                              {block.durationMinutes} 分钟
-                            </span>
-                          </li>
-                        ))}
+                            </li>
+                          );
+                        })}
                       </ul>
                       {todayBlocks.length === 0 ? (
                         <p className="mt-5 text-slate-500">

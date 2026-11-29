@@ -1,8 +1,9 @@
 "use client";
 
 import type { DragEvent } from "react";
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { assignmentColors } from "@/features/pacepal/assignment-colors";
 import type { Assignment } from "@/features/pacepal/model";
 
 const weekdayLabels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
@@ -44,16 +45,6 @@ function startOfCalendarGrid(month: Date) {
   return start;
 }
 
-function assignmentColors(index: number) {
-  const hue = Math.round((246 + index * 137.508) % 360);
-  return {
-    background: `hsl(${hue} 85% 96%)`,
-    border: `hsl(${hue} 72% 84%)`,
-    dot: `hsl(${hue} 70% 55%)`,
-    text: `hsl(${hue} 62% 34%)`,
-  };
-}
-
 function entryKey(entry: CalendarEntry) {
   return `${entry.assignmentId}::${entry.block.subtaskId}`;
 }
@@ -70,7 +61,7 @@ function DropSlot({
   return (
     <div
       aria-hidden="true"
-      className="h-[3.25rem] shrink-0 rounded-xl border-2 border-dashed border-violet-400 bg-violet-50/80 shadow-inner transition-all duration-150"
+      className="calendar-drop-slot relative h-[3.65rem] shrink-0 overflow-hidden rounded-xl border-2 border-dashed border-violet-400 bg-violet-50/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_22px_rgba(91,85,223,0.12)]"
       data-drop-placeholder={date}
       onDragOver={(event) => {
         event.preventDefault();
@@ -81,7 +72,12 @@ function DropSlot({
         backgroundColor: colors?.background,
         borderColor: colors?.dot,
       }}
-    />
+    >
+      <span
+        className="absolute inset-x-3 top-1/2 h-1 -translate-y-1/2 rounded-full opacity-55 shadow-[0_0_14px_currentColor]"
+        style={{ backgroundColor: colors?.dot, color: colors?.dot }}
+      />
+    </div>
   );
 }
 
@@ -151,7 +147,12 @@ export function CalendarMonthView({
 
   useLayoutEffect(() => {
     const nextPositions = new Map<string, DOMRect>();
+    const draggingKey = dragging
+      ? `${dragging.assignmentId}::${dragging.subtaskId}`
+      : null;
     for (const [key, element] of cardRefs.current) {
+      if (key === draggingKey) continue;
+
       element.getAnimations?.().forEach((animation) => animation.cancel());
       nextPositions.set(key, element.getBoundingClientRect());
     }
@@ -164,10 +165,13 @@ export function CalendarMonthView({
       if (x === 0 && y === 0) continue;
       element.animate?.(
         [
-          { transform: `translate(${x}px, ${y}px)` },
-          { transform: "translate(0, 0)" },
+          {
+            opacity: 0.82,
+            transform: `translate(${x}px, ${y}px) scale(0.985)`,
+          },
+          { opacity: 1, transform: "translate(0, 0) scale(1)" },
         ],
-        { duration: 170, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       );
     }
     previousPositions.current = nextPositions;
@@ -208,26 +212,54 @@ export function CalendarMonthView({
     );
   }
 
-  function startDragging(event: DragEvent, entry: CalendarEntry) {
+  function startDragging(
+    event: DragEvent<HTMLButtonElement>,
+    entry: CalendarEntry,
+  ) {
     const value = entryKey(entry);
-    const sourceIndex = (entriesByDate.get(entry.block.date) ?? []).findIndex(
-      (candidate) => entryKey(candidate) === value,
-    );
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", value);
+
+    const source = event.currentTarget;
+    const bounds = source.getBoundingClientRect();
+    const ghost = source.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute("aria-label");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute("tabindex", "-1");
+    Object.assign(ghost.style, {
+      left: "-9999px",
+      opacity: "0.96",
+      pointerEvents: "none",
+      position: "fixed",
+      top: "-9999px",
+      transform: "rotate(1.5deg) scale(1.04)",
+      width: `${bounds.width}px`,
+      zIndex: "9999",
+    });
+    ghost.classList.add("calendar-drag-ghost");
+    document.body.appendChild(ghost);
+    if (typeof event.dataTransfer.setDragImage === "function") {
+      event.dataTransfer.setDragImage(
+        ghost,
+        Math.min(Math.max(event.clientX - bounds.left, 18), bounds.width - 18),
+        Math.min(Math.max(event.clientY - bounds.top, 18), bounds.height - 18),
+      );
+    }
+    window.setTimeout(() => ghost.remove(), 0);
+
     setDragging({
       assignmentId: entry.assignmentId,
       subtaskId: entry.block.subtaskId,
     });
-    setDropPreview({ date: entry.block.date, index: Math.max(0, sourceIndex) });
+    setDropPreview(null);
   }
 
-  function entriesWithoutDragged(date: string) {
-    const draggedKey = dragging
-      ? `${dragging.assignmentId}::${dragging.subtaskId}`
-      : null;
+  function entriesWithoutDragged(date: string, draggedKey?: string | null) {
+    const excludedKey =
+      draggedKey ??
+      (dragging ? `${dragging.assignmentId}::${dragging.subtaskId}` : null);
     return (entriesByDate.get(date) ?? []).filter(
-      (entry) => entryKey(entry) !== draggedKey,
+      (entry) => entryKey(entry) !== excludedKey,
     );
   }
 
@@ -239,25 +271,47 @@ export function CalendarMonthView({
     );
   }
 
-  function insertionIndex(event: DragEvent, date: string, targetKey: string) {
-    const entries = entriesWithoutDragged(date);
+  function insertionIndexAt(
+    date: string,
+    clientY: number,
+    draggedKey?: string,
+  ) {
+    const entries = entriesWithoutDragged(date, draggedKey);
+    const closestIndex = entries.findIndex((entry) => {
+      const bounds = cardRefs.current
+        .get(entryKey(entry))
+        ?.getBoundingClientRect();
+      return bounds ? clientY < bounds.top + bounds.height / 2 : false;
+    });
+    return closestIndex < 0 ? entries.length : closestIndex;
+  }
+
+  function insertionIndexAround(
+    date: string,
+    targetKey: string,
+    target: HTMLElement,
+    clientY: number,
+    draggedKey?: string,
+  ) {
+    const entries = entriesWithoutDragged(date, draggedKey);
     const targetIndex = entries.findIndex(
       (entry) => entryKey(entry) === targetKey,
     );
     if (targetIndex < 0) return entries.length;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    return (
-      targetIndex + (event.clientY >= bounds.top + bounds.height / 2 ? 1 : 0)
-    );
+    const bounds = target.getBoundingClientRect();
+    if (!Number.isFinite(clientY) || bounds.height <= 0) return targetIndex;
+    return clientY < bounds.top + bounds.height / 2
+      ? targetIndex
+      : targetIndex + 1;
   }
 
   function dropOnDate(event: DragEvent, date: string, index: number) {
     event.preventDefault();
-    const [assignmentId, subtaskId] = (
+    const draggedKey =
       event.dataTransfer.getData("text/plain") ||
-      (dragging ? `${dragging.assignmentId}::${dragging.subtaskId}` : "")
-    ).split("::");
-    const beforeEntry = entriesWithoutDragged(date)[index];
+      (dragging ? `${dragging.assignmentId}::${dragging.subtaskId}` : "");
+    const [assignmentId, subtaskId] = draggedKey.split("::");
+    const beforeEntry = entriesWithoutDragged(date, draggedKey)[index];
     setDragging(null);
     setDropPreview(null);
     if (assignmentId && subtaskId) {
@@ -380,7 +434,15 @@ export function CalendarMonthView({
                           if (!dragging) return;
                           event.preventDefault();
                           event.dataTransfer.dropEffect = "move";
-                          previewDrop(key, visibleEntryCount);
+                          previewDrop(
+                            key,
+                            insertionIndexAt(
+                              key,
+                              event.clientY,
+                              event.dataTransfer.getData("text/plain") ||
+                                undefined,
+                            ),
+                          );
                         }}
                         onDrop={(event) =>
                           dropOnDate(
@@ -411,7 +473,7 @@ export function CalendarMonthView({
                               ? `${date.getMonth() + 1}月${date.getDate()}日计划，共${entries.length}项`
                               : undefined
                           }
-                          className="flex flex-col gap-1.5"
+                          className="relative flex flex-col gap-1.5"
                           data-calendar-events={key}
                         >
                           {entries.map((entry) => {
@@ -422,7 +484,12 @@ export function CalendarMonthView({
                             const currentVisibleIndex = visibleIndex;
                             if (!isDragged) visibleIndex += 1;
                             return (
-                              <Fragment
+                              <div
+                                className={
+                                  isDragged
+                                    ? "pointer-events-none absolute h-0 w-0 overflow-hidden"
+                                    : "contents"
+                                }
                                 key={`${entry.assignmentId}-${entry.block.id}`}
                               >
                                 {!isDragged &&
@@ -443,9 +510,9 @@ export function CalendarMonthView({
                                 <button
                                   aria-hidden={isDragged || undefined}
                                   aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务`}
-                                  className={`block max-h-20 w-full cursor-grab overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none active:cursor-grabbing ${
+                                  className={`block max-h-20 w-full cursor-grab overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-[transform,box-shadow,filter,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none active:cursor-grabbing ${
                                     completed ? "opacity-55" : ""
-                                  } ${isDragged ? "pointer-events-none max-h-0 border-0 py-0 opacity-0" : ""}`}
+                                  } ${isDragged ? "pointer-events-none absolute h-0 w-0 border-0 p-0 opacity-0" : ""}`}
                                   draggable={!completed}
                                   onClick={() =>
                                     onSelectAssignment(entry.assignmentId)
@@ -461,7 +528,15 @@ export function CalendarMonthView({
                                     event.dataTransfer.dropEffect = "move";
                                     previewDrop(
                                       key,
-                                      insertionIndex(event, key, currentKey),
+                                      insertionIndexAround(
+                                        key,
+                                        currentKey,
+                                        event.currentTarget,
+                                        event.clientY,
+                                        event.dataTransfer.getData(
+                                          "text/plain",
+                                        ) || undefined,
+                                      ),
                                     );
                                   }}
                                   onDragStart={(event) =>
@@ -473,7 +548,16 @@ export function CalendarMonthView({
                                     dropOnDate(
                                       event,
                                       key,
-                                      insertionIndex(event, key, currentKey),
+                                      previewIndex ??
+                                        insertionIndexAround(
+                                          key,
+                                          currentKey,
+                                          event.currentTarget,
+                                          event.clientY,
+                                          event.dataTransfer.getData(
+                                            "text/plain",
+                                          ) || undefined,
+                                        ),
                                     );
                                   }}
                                   ref={(element) => {
@@ -521,7 +605,7 @@ export function CalendarMonthView({
                                     </span>
                                   </span>
                                 </button>
-                              </Fragment>
+                              </div>
                             );
                           })}
                           {previewIndex !== null &&

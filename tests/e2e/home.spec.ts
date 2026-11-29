@@ -616,6 +616,9 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
 
   const projectSelector = page.getByLabel("今日专注项目");
   await expect(projectSelector).toHaveValue("act");
+  await expect(projectSelector.locator("xpath=..").locator("svg")).toHaveCount(
+    0,
+  );
   await expect(
     page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
   ).toBeVisible();
@@ -630,6 +633,21 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
   await expect(
     page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "展开今日计划" }).click();
+  const todayPlanProjectColors = await page
+    .locator("[data-today-project-color]")
+    .evaluateAll((items) =>
+      items.reduce<Record<string, string>>((colors, item) => {
+        const projectId = item.getAttribute("data-today-project-color");
+        if (projectId)
+          colors[projectId] = getComputedStyle(item).backgroundColor;
+        return colors;
+      }, {}),
+    );
+  expect(todayPlanProjectColors.act).toBeTruthy();
+  expect(todayPlanProjectColors.fin).toBeTruthy();
+  expect(todayPlanProjectColors.act).not.toBe(todayPlanProjectColors.fin);
+  await page.getByRole("button", { name: "收起今日计划" }).click();
   await page.getByRole("button", { name: "手动选择" }).click();
   await expect(page.getByLabel("选择子任务").locator("option")).toHaveText([
     "选择一个待完成子任务",
