@@ -331,11 +331,11 @@ export function CalendarMonthView({
 
   return (
     <section aria-label={`${monthTitle}日历`} className="relative pt-8">
-      <p className="absolute top-0 left-0 z-10 flex min-h-16 w-[min(36rem,calc(100%-2rem))] items-center rounded-t-[1.75rem] rounded-br-[3rem] border border-b-0 border-white/10 bg-[linear-gradient(135deg,#292c58,#171a35)] px-6 pr-12 text-sm font-semibold text-indigo-50 shadow-[0_-8px_28px_rgba(15,18,43,0.1),inset_0_1px_0_rgba(255,255,255,0.12)] sm:text-base">
+      <p className="absolute top-0 right-0 z-10 flex min-h-16 w-[min(36rem,calc(100%-2rem))] items-center justify-end rounded-t-[1.75rem] rounded-bl-[3rem] border border-b-0 border-white/10 bg-[#171a2d] px-6 pl-12 text-right text-sm font-semibold text-indigo-50 shadow-[0_-8px_28px_rgba(15,18,43,0.1),inset_0_1px_0_rgba(255,255,255,0.1)] sm:text-base">
         拖动任务块以灵活调整任务安排
       </p>
       <div className="luxury-surface overflow-hidden rounded-[1.75rem]">
-        <div className="flex min-h-28 flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 pt-10 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
+        <div className="flex min-h-28 flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_10%_100%,rgba(99,102,241,0.2),transparent_22rem),#171a2d] px-5 pt-10 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
             {monthTitle}
           </h2>
