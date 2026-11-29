@@ -335,7 +335,7 @@ export function CalendarMonthView({
         拖动任务块以灵活调整任务安排
       </p>
       <div className="luxury-surface overflow-hidden rounded-[1.75rem]">
-        <div className="flex min-h-28 flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_10%_100%,rgba(99,102,241,0.2),transparent_22rem),#171a2d] px-5 pt-10 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
+        <div className="flex min-h-28 flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[#171a2d] px-5 pt-10 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
             {monthTitle}
           </h2>
