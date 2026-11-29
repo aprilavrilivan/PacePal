@@ -332,16 +332,16 @@ export function CalendarMonthView({
   return (
     <section
       aria-label={`${monthTitle}日历`}
-      className="luxury-surface overflow-hidden rounded-[1.75rem]"
+      className="luxury-surface relative mt-7 overflow-visible rounded-[1.75rem]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 py-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
-        <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
-          {monthTitle}
-        </h2>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          <p className="text-sm font-medium text-indigo-100/85">
-            拖动任务块以灵活调整任务安排
-          </p>
+      <p className="absolute top-0 left-5 z-10 -translate-y-1/2 rounded-[1.15rem] border border-white/12 bg-[linear-gradient(135deg,#292c58,#171a35)] px-5 py-2.5 text-sm font-semibold text-indigo-100 shadow-[0_12px_30px_rgba(15,18,43,0.3),inset_0_1px_0_rgba(255,255,255,0.12)] sm:left-6">
+        拖动任务块以灵活调整任务安排
+      </p>
+      <div className="flex min-h-24 items-center justify-end rounded-t-[1.75rem] border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 py-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
+        <div className="flex flex-col items-center gap-1.5">
+          <h2 className="text-sm font-semibold tracking-[0.02em] text-indigo-100/90">
+            {monthTitle}
+          </h2>
           <div className="flex items-center gap-2">
             <button
               aria-label="上个月"
@@ -374,7 +374,7 @@ export function CalendarMonthView({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-b-[1.75rem]">
         <div className="min-w-[800px]">
           <div className="grid grid-cols-7 border-b border-white/70 bg-gradient-to-r from-indigo-50/90 via-white/85 to-violet-50/90 shadow-[inset_0_-1px_0_rgba(99,102,241,0.06)]">
             {weekdayLabels.map((label, index) => (
