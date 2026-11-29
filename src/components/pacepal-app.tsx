@@ -3166,8 +3166,8 @@ function WorkspaceFrame({
 }) {
   const navigation: Array<{ label: string; view: DashboardView }> = [
     { label: "任务", view: "tasks" },
-    { label: "专注", view: "overview" },
     { label: "日历", view: "schedule" },
+    { label: "专注", view: "overview" },
   ];
 
   return (
