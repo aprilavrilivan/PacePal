@@ -46,7 +46,10 @@ describe("calendar month view", () => {
     vi.setSystemTime(new Date("2026-11-27T12:00:00+08:00"));
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it("lets the busiest day grow its week and reorders tasks within a day", () => {
     const onSelectAssignment = vi.fn();
@@ -84,17 +87,34 @@ describe("calendar month view", () => {
     fireEvent.click(screen.getByRole("button", { name: /任务 5/ }));
     expect(onSelectAssignment).toHaveBeenCalledWith("assignment-1");
 
-    const dataTransfer = {
-      dropEffect: "move",
-      effectAllowed: "move",
-      getData: vi.fn(() => "assignment-1::task-1"),
-      setData: vi.fn(),
-    };
-    fireEvent.dragStart(screen.getByRole("button", { name: /任务 1/ }), {
-      dataTransfer,
+    const firstTask = screen.getByRole("button", { name: /任务 1/ });
+    const destination = container.querySelector<HTMLElement>(
+      '[data-date="2026-11-30"]',
+    )!;
+    vi.spyOn(document, "elementFromPoint").mockReturnValue(destination);
+    fireEvent.pointerDown(firstTask, {
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "mouse",
     });
-    fireEvent.drop(container.querySelector('[data-date="2026-11-30"]')!, {
-      dataTransfer,
+    fireEvent.pointerMove(firstTask, {
+      buttons: 1,
+      clientX: 30,
+      clientY: 30,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerUp(firstTask, {
+      button: 0,
+      clientX: 30,
+      clientY: 30,
+      isPrimary: true,
+      pointerId: 1,
+      pointerType: "mouse",
     });
     expect(onMoveSubtask).toHaveBeenCalledWith(
       "assignment-1",
@@ -115,23 +135,33 @@ describe("calendar month view", () => {
       y: 0,
       toJSON: () => ({}),
     });
-    const reorderTransfer = {
-      ...dataTransfer,
-      getData: vi.fn(() => "assignment-1::task-1"),
-    };
-    fireEvent.dragStart(screen.getByRole("button", { name: /任务 1/ }), {
-      dataTransfer: reorderTransfer,
-    });
-    fireEvent.dragOver(secondTask, {
+    vi.mocked(document.elementFromPoint).mockReturnValue(secondTask);
+    fireEvent.pointerDown(firstTask, {
+      button: 0,
+      clientX: 10,
       clientY: 10,
-      dataTransfer: reorderTransfer,
+      isPrimary: true,
+      pointerId: 2,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerMove(firstTask, {
+      buttons: 1,
+      clientX: 30,
+      clientY: 10,
+      isPrimary: true,
+      pointerId: 2,
+      pointerType: "mouse",
     });
     expect(
       container.querySelector('[data-drop-placeholder="2026-11-27"]'),
     ).toBeInTheDocument();
-    fireEvent.drop(secondTask, {
+    fireEvent.pointerUp(firstTask, {
+      button: 0,
+      clientX: 30,
       clientY: 10,
-      dataTransfer: reorderTransfer,
+      isPrimary: true,
+      pointerId: 2,
+      pointerType: "mouse",
     });
     expect(onMoveSubtask).toHaveBeenLastCalledWith(
       "assignment-1",
@@ -140,6 +170,57 @@ describe("calendar month view", () => {
       { assignmentId: "assignment-1", subtaskId: "task-2" },
     );
   });
+
+  it.each(["touch", "pen"])(
+    "moves tasks with %s pointer input",
+    (pointerType) => {
+      const onMoveSubtask = vi.fn();
+      const { container } = render(
+        <CalendarMonthView
+          assignments={[assignment()]}
+          onMoveSubtask={onMoveSubtask}
+          onSelectAssignment={vi.fn()}
+        />,
+      );
+      const task = screen.getByRole("button", { name: /任务 1/ });
+      const destination = container.querySelector<HTMLElement>(
+        '[data-date="2026-11-30"]',
+      )!;
+      vi.spyOn(document, "elementFromPoint").mockReturnValue(destination);
+
+      fireEvent.pointerDown(task, {
+        button: 0,
+        clientX: 10,
+        clientY: 10,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType,
+      });
+      fireEvent.pointerMove(task, {
+        buttons: 1,
+        clientX: 30,
+        clientY: 30,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType,
+      });
+      fireEvent.pointerUp(task, {
+        button: 0,
+        clientX: 30,
+        clientY: 30,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType,
+      });
+
+      expect(onMoveSubtask).toHaveBeenCalledWith(
+        "assignment-1",
+        "task-1",
+        "2026-11-30",
+        undefined,
+      );
+    },
+  );
 
   it("uses gray backgrounds for weekends but not out-of-month weekdays", () => {
     const { container } = render(

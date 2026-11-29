@@ -1,4 +1,27 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+async function dragCalendarTask(
+  page: Page,
+  source: Locator,
+  target: Locator,
+  targetPosition?: { x: number; y: number },
+) {
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  if (!sourceBox || !targetBox)
+    throw new Error("Calendar drag target is hidden");
+
+  const startX = sourceBox.x + sourceBox.width / 2;
+  const startY = sourceBox.y + sourceBox.height / 2;
+  const endX = targetBox.x + (targetPosition?.x ?? targetBox.width / 2);
+  const endY = targetBox.y + (targetPosition?.y ?? targetBox.height / 2);
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 12, startY + 12, { steps: 2 });
+  await page.mouse.move(endX, endY, { steps: 12 });
+  await page.mouse.up();
+}
 
 function fixtureTasks() {
   const titles = [
@@ -742,9 +765,11 @@ test("grows busy calendar weeks, supports drag scheduling and ordering, and dist
     .poll(() => page.evaluate(() => window.scrollY))
     .toBeGreaterThan(0);
 
-  await page
-    .getByRole("button", { name: /理解任务要求/ })
-    .dragTo(page.locator(`[data-date="${tomorrowKey}"]`));
+  await dragCalendarTask(
+    page,
+    page.getByRole("button", { name: /理解任务要求/ }),
+    page.locator(`[data-date="${tomorrowKey}"]`),
+  );
   await expect(
     page
       .locator(`[data-calendar-events="${tomorrowKey}"]`)
@@ -754,9 +779,12 @@ test("grows busy calendar weeks, supports drag scheduling and ordering, and dist
   ).toBeVisible();
 
   const secondTask = events.getByRole("button", { name: /确定完成思路/ });
-  await events
-    .getByRole("button", { name: /完成详细大纲/ })
-    .dragTo(secondTask, { targetPosition: { x: 12, y: 4 } });
+  await dragCalendarTask(
+    page,
+    events.getByRole("button", { name: /完成详细大纲/ }),
+    secondTask,
+    { x: 12, y: 4 },
+  );
   await expect
     .poll(() =>
       events

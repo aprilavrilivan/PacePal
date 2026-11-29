@@ -1,7 +1,7 @@
 "use client";
 
-import type { DragEvent } from "react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { assignmentColors } from "@/features/pacepal/assignment-colors";
 import type { Assignment } from "@/features/pacepal/model";
@@ -24,6 +24,18 @@ type CalendarPosition = {
 };
 
 type DraggingTask = CalendarPosition;
+
+type PointerDragState = DraggingTask & {
+  height: number;
+  offsetX: number;
+  offsetY: number;
+  pointerId: number;
+  source: HTMLButtonElement;
+  started: boolean;
+  startX: number;
+  startY: number;
+  width: number;
+};
 
 type DropPreview = {
   date: string;
@@ -52,22 +64,15 @@ function entryKey(entry: CalendarEntry) {
 function DropSlot({
   colors,
   date,
-  onDrop,
 }: {
   colors?: CalendarEntry["colors"];
   date: string;
-  onDrop: (event: DragEvent<HTMLDivElement>) => void;
 }) {
   return (
     <div
       aria-hidden="true"
       className="calendar-drop-slot relative h-[3.65rem] shrink-0 overflow-hidden rounded-xl border-2 border-dashed border-violet-400 bg-violet-50/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_22px_rgba(91,85,223,0.12)]"
       data-drop-placeholder={date}
-      onDragOver={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      onDrop={onDrop}
       style={{
         backgroundColor: colors?.background,
         borderColor: colors?.dot,
@@ -103,6 +108,10 @@ export function CalendarMonthView({
   const [dropPreview, setDropPreview] = useState<DropPreview | null>(null);
   const cardRefs = useRef(new Map<string, HTMLButtonElement>());
   const previousPositions = useRef(new Map<string, DOMRect>());
+  const pointerDragRef = useRef<PointerDragState | null>(null);
+  const dragGhostRef = useRef<HTMLElement | null>(null);
+  const dropPreviewRef = useRef<DropPreview | null>(null);
+  const suppressClickRef = useRef(false);
 
   const entriesByDate = useMemo(() => {
     const grouped = new Map<string, CalendarEntry[]>();
@@ -177,6 +186,13 @@ export function CalendarMonthView({
     previousPositions.current = nextPositions;
   }, [dragging, dropPreview, entriesByDate]);
 
+  useEffect(
+    () => () => {
+      document.querySelector("[data-calendar-drag-ghost]")?.remove();
+    },
+    [],
+  );
+
   const draggedColors = dragging
     ? [...entriesByDate.values()]
         .flat()
@@ -212,48 +228,6 @@ export function CalendarMonthView({
     );
   }
 
-  function startDragging(
-    event: DragEvent<HTMLButtonElement>,
-    entry: CalendarEntry,
-  ) {
-    const value = entryKey(entry);
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", value);
-
-    const source = event.currentTarget;
-    const bounds = source.getBoundingClientRect();
-    const ghost = source.cloneNode(true) as HTMLElement;
-    ghost.removeAttribute("aria-label");
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.setAttribute("tabindex", "-1");
-    Object.assign(ghost.style, {
-      left: "-9999px",
-      opacity: "0.96",
-      pointerEvents: "none",
-      position: "fixed",
-      top: "-9999px",
-      transform: "rotate(1.5deg) scale(1.04)",
-      width: `${bounds.width}px`,
-      zIndex: "9999",
-    });
-    ghost.classList.add("calendar-drag-ghost");
-    document.body.appendChild(ghost);
-    if (typeof event.dataTransfer.setDragImage === "function") {
-      event.dataTransfer.setDragImage(
-        ghost,
-        Math.min(Math.max(event.clientX - bounds.left, 18), bounds.width - 18),
-        Math.min(Math.max(event.clientY - bounds.top, 18), bounds.height - 18),
-      );
-    }
-    window.setTimeout(() => ghost.remove(), 0);
-
-    setDragging({
-      assignmentId: entry.assignmentId,
-      subtaskId: entry.block.subtaskId,
-    });
-    setDropPreview(null);
-  }
-
   function entriesWithoutDragged(date: string, draggedKey?: string | null) {
     const excludedKey =
       draggedKey ??
@@ -264,11 +238,16 @@ export function CalendarMonthView({
   }
 
   function previewDrop(date: string, index: number) {
+    const next = { date, index };
+    dropPreviewRef.current = next;
     setDropPreview((current) =>
-      current?.date === date && current.index === index
-        ? current
-        : { date, index },
+      current?.date === date && current.index === index ? current : next,
     );
+  }
+
+  function clearDropPreview() {
+    dropPreviewRef.current = null;
+    setDropPreview(null);
   }
 
   function insertionIndexAt(
@@ -286,46 +265,166 @@ export function CalendarMonthView({
     return closestIndex < 0 ? entries.length : closestIndex;
   }
 
-  function insertionIndexAround(
-    date: string,
-    targetKey: string,
-    target: HTMLElement,
+  function dropTargetAtPoint(
+    clientX: number,
     clientY: number,
-    draggedKey?: string,
+    draggedKey: string,
   ) {
-    const entries = entriesWithoutDragged(date, draggedKey);
-    const targetIndex = entries.findIndex(
-      (entry) => entryKey(entry) === targetKey,
-    );
-    if (targetIndex < 0) return entries.length;
-    const bounds = target.getBoundingClientRect();
-    if (!Number.isFinite(clientY) || bounds.height <= 0) return targetIndex;
-    return clientY < bounds.top + bounds.height / 2
-      ? targetIndex
-      : targetIndex + 1;
+    const target = document.elementFromPoint?.(clientX, clientY);
+    const day = target?.closest<HTMLElement>("[data-calendar-day]");
+    const date = day?.dataset.calendarDay;
+    return date
+      ? { date, index: insertionIndexAt(date, clientY, draggedKey) }
+      : null;
   }
 
-  function dropOnDate(event: DragEvent, date: string, index: number) {
-    event.preventDefault();
-    const draggedKey =
-      event.dataTransfer.getData("text/plain") ||
-      (dragging ? `${dragging.assignmentId}::${dragging.subtaskId}` : "");
-    const [assignmentId, subtaskId] = draggedKey.split("::");
+  function commitDrop(dragged: DraggingTask, target: DropPreview) {
+    const draggedKey = `${dragged.assignmentId}::${dragged.subtaskId}`;
+    const { assignmentId, subtaskId } = dragged;
+    const { date, index } = target;
     const beforeEntry = entriesWithoutDragged(date, draggedKey)[index];
-    setDragging(null);
-    setDropPreview(null);
-    if (assignmentId && subtaskId) {
-      onMoveSubtask(
-        assignmentId,
-        subtaskId,
-        date,
-        beforeEntry
-          ? {
-              assignmentId: beforeEntry.assignmentId,
-              subtaskId: beforeEntry.block.subtaskId,
-            }
-          : undefined,
+    onMoveSubtask(
+      assignmentId,
+      subtaskId,
+      date,
+      beforeEntry
+        ? {
+            assignmentId: beforeEntry.assignmentId,
+            subtaskId: beforeEntry.block.subtaskId,
+          }
+        : undefined,
+    );
+  }
+
+  function createDragGhost(active: PointerDragState) {
+    const ghost = active.source.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute("aria-label");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute("data-calendar-drag-ghost", "true");
+    ghost.setAttribute("tabindex", "-1");
+    Object.assign(ghost.style, {
+      height: `${active.height}px`,
+      left: "0",
+      margin: "0",
+      opacity: "0.96",
+      pointerEvents: "none",
+      position: "fixed",
+      top: "0",
+      transition: "none",
+      width: `${active.width}px`,
+      zIndex: "9999",
+    });
+    ghost.classList.add("calendar-drag-ghost");
+    document.body.appendChild(ghost);
+    dragGhostRef.current = ghost;
+    return ghost;
+  }
+
+  function moveDragGhost(
+    active: PointerDragState,
+    clientX: number,
+    clientY: number,
+  ) {
+    const ghost = dragGhostRef.current ?? createDragGhost(active);
+    ghost.style.transform = `translate3d(${clientX - active.offsetX}px, ${clientY - active.offsetY}px, 0) rotate(1.5deg) scale(1.04)`;
+  }
+
+  function beginPointerDrag(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    entry: CalendarEntry,
+  ) {
+    if (
+      !event.isPrimary ||
+      (event.pointerType === "mouse" && event.button !== 0)
+    ) {
+      return;
+    }
+    const source = event.currentTarget;
+    const bounds = source.getBoundingClientRect();
+    pointerDragRef.current = {
+      assignmentId: entry.assignmentId,
+      height: bounds.height,
+      offsetX: Math.min(Math.max(event.clientX - bounds.left, 0), bounds.width),
+      offsetY: Math.min(Math.max(event.clientY - bounds.top, 0), bounds.height),
+      pointerId: event.pointerId,
+      source,
+      started: false,
+      startX: event.clientX,
+      startY: event.clientY,
+      subtaskId: entry.block.subtaskId,
+      width: bounds.width,
+    };
+    try {
+      source.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Older WebViews can expose pointer capture before fully supporting it.
+    }
+  }
+
+  function movePointerDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const active = pointerDragRef.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+
+    if (!active.started) {
+      const distance = Math.hypot(
+        event.clientX - active.startX,
+        event.clientY - active.startY,
       );
+      if (distance < 8) return;
+      active.started = true;
+      suppressClickRef.current = true;
+      setDragging({
+        assignmentId: active.assignmentId,
+        subtaskId: active.subtaskId,
+      });
+      clearDropPreview();
+    }
+
+    event.preventDefault();
+    moveDragGhost(active, event.clientX, event.clientY);
+    const draggedKey = `${active.assignmentId}::${active.subtaskId}`;
+    const target = dropTargetAtPoint(event.clientX, event.clientY, draggedKey);
+    if (target) previewDrop(target.date, target.index);
+    else clearDropPreview();
+  }
+
+  function finishPointerDrag(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    shouldCommit: boolean,
+  ) {
+    const active = pointerDragRef.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+
+    const dragged = {
+      assignmentId: active.assignmentId,
+      subtaskId: active.subtaskId,
+    };
+    const draggedKey = `${active.assignmentId}::${active.subtaskId}`;
+    const target =
+      active.started && shouldCommit
+        ? (dropTargetAtPoint(event.clientX, event.clientY, draggedKey) ??
+          dropPreviewRef.current)
+        : null;
+
+    pointerDragRef.current = null;
+    try {
+      if (active.source.hasPointerCapture?.(active.pointerId)) {
+        active.source.releasePointerCapture(active.pointerId);
+      }
+    } catch {
+      // The browser may release capture before pointercancel/lostpointercapture.
+    }
+    dragGhostRef.current?.remove();
+    dragGhostRef.current = null;
+    setDragging(null);
+    clearDropPreview();
+
+    if (active.started) {
+      event.preventDefault();
+      if (target) commitDrop(dragged, target);
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
     }
   }
 
@@ -419,39 +518,8 @@ export function CalendarMonthView({
                               : "bg-white/90 backdrop-blur-sm"
                           } ${previewIndex !== null ? "ring-2 ring-violet-500 ring-inset" : ""}`}
                           data-date={key}
+                          data-calendar-day={key}
                           key={key}
-                          onDragLeave={(event) => {
-                            if (
-                              !event.currentTarget.contains(
-                                event.relatedTarget as Node | null,
-                              )
-                            ) {
-                              setDropPreview((current) =>
-                                current?.date === key ? null : current,
-                              );
-                            }
-                          }}
-                          onDragOver={(event) => {
-                            if (!dragging) return;
-                            event.preventDefault();
-                            event.dataTransfer.dropEffect = "move";
-                            previewDrop(
-                              key,
-                              insertionIndexAt(
-                                key,
-                                event.clientY,
-                                event.dataTransfer.getData("text/plain") ||
-                                  undefined,
-                              ),
-                            );
-                          }}
-                          onDrop={(event) =>
-                            dropOnDate(
-                              event,
-                              key,
-                              previewIndex ?? visibleEntryCount,
-                            )
-                          }
                         >
                           <div className="mb-2 flex justify-end">
                             <time
@@ -498,69 +566,45 @@ export function CalendarMonthView({
                                     <DropSlot
                                       colors={draggedColors ?? colors}
                                       date={key}
-                                      onDrop={(event) => {
-                                        event.stopPropagation();
-                                        dropOnDate(
-                                          event,
-                                          key,
-                                          currentVisibleIndex,
-                                        );
-                                      }}
                                     />
                                   ) : null}
                                   <button
                                     aria-hidden={isDragged || undefined}
                                     aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务`}
-                                    className={`block max-h-20 w-full cursor-grab overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-[transform,box-shadow,filter,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none active:cursor-grabbing ${
-                                      completed ? "opacity-55" : ""
+                                    className={`block max-h-20 w-full overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-[transform,box-shadow,filter,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none ${
+                                      completed
+                                        ? "cursor-pointer opacity-55"
+                                        : "cursor-grab touch-none select-none active:cursor-grabbing"
                                     } ${isDragged ? "pointer-events-none absolute h-0 w-0 border-0 p-0 opacity-0" : ""}`}
-                                    draggable={!completed}
-                                    onClick={() =>
-                                      onSelectAssignment(entry.assignmentId)
+                                    draggable={false}
+                                    onClick={(event) => {
+                                      if (suppressClickRef.current) {
+                                        event.preventDefault();
+                                        return;
+                                      }
+                                      onSelectAssignment(entry.assignmentId);
+                                    }}
+                                    onLostPointerCapture={(event) =>
+                                      finishPointerDrag(event, false)
                                     }
-                                    onDragEnd={() => {
-                                      setDragging(null);
-                                      setDropPreview(null);
-                                    }}
-                                    onDragOver={(event) => {
-                                      if (!dragging || isDragged) return;
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      event.dataTransfer.dropEffect = "move";
-                                      previewDrop(
-                                        key,
-                                        insertionIndexAround(
-                                          key,
-                                          currentKey,
-                                          event.currentTarget,
-                                          event.clientY,
-                                          event.dataTransfer.getData(
-                                            "text/plain",
-                                          ) || undefined,
-                                        ),
-                                      );
-                                    }}
-                                    onDragStart={(event) =>
-                                      startDragging(event, entry)
+                                    onPointerCancel={(event) =>
+                                      finishPointerDrag(event, false)
                                     }
-                                    onDrop={(event) => {
-                                      if (!dragging || isDragged) return;
-                                      event.stopPropagation();
-                                      dropOnDate(
-                                        event,
-                                        key,
-                                        previewIndex ??
-                                          insertionIndexAround(
-                                            key,
-                                            currentKey,
-                                            event.currentTarget,
-                                            event.clientY,
-                                            event.dataTransfer.getData(
-                                              "text/plain",
-                                            ) || undefined,
-                                          ),
-                                      );
-                                    }}
+                                    onPointerDown={
+                                      completed
+                                        ? undefined
+                                        : (event) =>
+                                            beginPointerDrag(event, entry)
+                                    }
+                                    onPointerMove={
+                                      completed ? undefined : movePointerDrag
+                                    }
+                                    onPointerUp={
+                                      completed
+                                        ? undefined
+                                        : (event) =>
+                                            finishPointerDrag(event, true)
+                                    }
                                     ref={(element) => {
                                       if (element) {
                                         cardRefs.current.set(
@@ -617,10 +661,6 @@ export function CalendarMonthView({
                               <DropSlot
                                 colors={draggedColors ?? undefined}
                                 date={key}
-                                onDrop={(event) => {
-                                  event.stopPropagation();
-                                  dropOnDate(event, key, visibleEntryCount);
-                                }}
                               />
                             ) : null}
                           </div>
