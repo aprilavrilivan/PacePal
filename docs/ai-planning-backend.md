@@ -26,7 +26,7 @@ The model can interpret language, propose a useful decomposition, classify conve
 
 ## Initial planning
 
-The live model first decides whether the objective and deliverable are specific enough to plan. If a critical detail is missing, it returns one focused clarification question and no tasks; the interface keeps the creation form open and does not persist a fabricated assignment. Otherwise it returns phases containing draft tasks. Each draft task has a temporary semantic identifier, title, description, completion criterion, estimated minutes, difficulty, priority, and dependencies. The engine rejects duplicate identifiers, missing dependencies, self-dependencies, cycles, invalid durations, and unreasonable plan sizes before assigning stable saved IDs.
+The live model first decides whether the objective and deliverable are specific enough to plan. If a critical detail is missing, it returns one focused clarification question and no tasks; the interface keeps the creation form open and does not persist a fabricated assignment. Otherwise it returns phases containing draft tasks. Each draft task has a temporary semantic identifier, title, description, completion criterion, and dependencies. The engine rejects duplicate identifiers, missing dependencies, self-dependencies, cycles, and unreasonable plan sizes before assigning stable saved IDs.
 
 Initial plans record version 1 and an initial history entry. The flat `subtasks` array remains compatible with the scheduler and current interface, while each generated task retains its phase label.
 

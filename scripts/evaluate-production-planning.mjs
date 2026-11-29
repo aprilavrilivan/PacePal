@@ -86,28 +86,18 @@ function request(path, payload) {
   };
 }
 
-function task(
-  id,
-  title,
-  status,
-  estimatedMinutes = 90,
-  dependencies = [],
-  description = title,
-) {
+function task(id, title, status, dependencies = [], description = title) {
   return {
     id,
     title,
     description,
-    estimatedMinutes,
     completionCriteria: `${title}已完成并留下可检查的成果。`,
-    difficulty: "medium",
     dependencies,
     status,
-    actualMinutes: status === "completed" ? estimatedMinutes : 0,
+    actualMinutes: status === "completed" ? 30 : 0,
     activeSince: status === "in_progress" ? "2026-11-25T10:00:00.000Z" : null,
     postponedUntil: null,
     phase: "课程论文",
-    taskPriority: "high",
   };
 }
 
@@ -128,11 +118,10 @@ function assignment({
     requirements,
     deliverable,
     deadline: due,
-    priority: "high",
     subtasks: tasks,
     schedule: [],
     scheduleVersion: 2,
-    checkIn: { availableMinutes: 30, energy: "medium" },
+    checkIn: { availableMinutes: 30 },
     scheduleNotice: "",
     chatMessages: [],
     language,
@@ -152,16 +141,13 @@ function assignment({
 function historyFixture() {
   return assignment({
     tasks: [
-      task("T1", "Review assignment requirements", "completed", 30),
-      task("T2", "Define research scope", "completed", 45, ["T1"]),
-      task("T3", "Collect relevant historical sources", "completed", 180, [
-        "T2",
-      ]),
+      task("T1", "Review assignment requirements", "completed"),
+      task("T2", "Define research scope", "completed", ["T1"]),
+      task("T3", "Collect relevant historical sources", "completed", ["T2"]),
       task(
         "T4",
         "Read and summarize collected sources",
         "in_progress",
-        240,
         ["T3"],
         "阅读并总结已收集的6份资料，记录与农业发展、家庭收入和住房变化有关的证据。",
       ),
@@ -169,7 +155,6 @@ function historyFixture() {
         "T5",
         "Develop the central argument",
         "todo",
-        90,
         ["T4"],
         "形成包含农业发展、家庭收入与农村住房变化机制的中心论点。",
       ),
@@ -177,12 +162,11 @@ function historyFixture() {
         "T6",
         "Create a detailed outline",
         "todo",
-        75,
         ["T5"],
         "围绕农业发展、家庭收入与住房变化建立详细论文大纲。",
       ),
-      task("T7", "Draft the paper", "todo", 300, ["T6"]),
-      task("T8", "Revise and finalize the paper", "todo", 120, ["T7"]),
+      task("T7", "Draft the paper", "todo", ["T6"]),
+      task("T8", "Revise and finalize the paper", "todo", ["T7"]),
     ],
   });
 }
@@ -243,7 +227,6 @@ function compactPlan(value) {
       id: item.id,
       title: item.title,
       description: item.description,
-      estimatedMinutes: item.estimatedMinutes,
       dependencies: item.dependencies,
       status: item.status,
       phase: item.phase,
@@ -322,7 +305,6 @@ const complexPaperInput = {
     "我需要在14天后提交一篇2500字的历史课程论文，主题是1970年代湖北农村农田水利建设与农户住房变化之间的关系。老师要求至少引用6份可靠资料，其中至少2份是一手史料，并使用Chicago脚注格式。我目前还没有开始做这篇论文。工作日每天最多可以花1.5小时，周末每天可以花3小时。请帮我制定一个合理的计划，把整个任务拆解成具体的步骤。",
   deliverable: "2500字历史课程论文",
   deadline,
-  priority: "high",
 };
 
 planTest(
@@ -341,7 +323,6 @@ planTest(
       "我下周之前必须完成一个课程项目，但是我还没想好怎么做。你帮我制定一个计划吧。项目形式、主题和交付要求目前都未知。",
     deliverable: "尚未确定形式的课程项目",
     deadline: "2026-12-03T10:00:00.000Z",
-    priority: "high",
   },
   "识别信息不足，只问一个聚焦澄清问题，不虚构详细任务。",
 );
@@ -394,11 +375,11 @@ const constrainedTime = assignment({
   id: "time-conflict",
   due: "2026-12-04T10:00:00.000Z",
   tasks: [
-    task("T1", "完成必要资料检索", "todo", 240),
-    task("T2", "整理证据与论点", "todo", 180, ["T1"]),
-    task("T3", "完成详细提纲", "todo", 120, ["T2"]),
-    task("T4", "完成论文初稿", "todo", 240, ["T3"]),
-    task("T5", "复核格式并提交", "todo", 60, ["T4"]),
+    task("T1", "完成必要资料检索", "todo"),
+    task("T2", "整理证据与论点", "todo", ["T1"]),
+    task("T3", "完成详细提纲", "todo", ["T2"]),
+    task("T4", "完成论文初稿", "todo", ["T3"]),
+    task("T5", "复核格式并提交", "todo", ["T4"]),
   ],
 });
 refineTest(
@@ -414,11 +395,11 @@ refineTest(
 const prerequisitePlan = assignment({
   id: "prerequisite-plan",
   tasks: [
-    task("T1", "Collect historical sources", "completed", 120),
-    task("T2", "Read and organize sources", "todo", 180, ["T1"]),
-    task("T3", "Develop the central argument", "todo", 90, ["T2"]),
-    task("T4", "Create the paper outline", "todo", 90, ["T3"]),
-    task("T5", "Draft the paper", "todo", 300, ["T2", "T3", "T4"]),
+    task("T1", "Collect historical sources", "completed"),
+    task("T2", "Read and organize sources", "todo", ["T1"]),
+    task("T3", "Develop the central argument", "todo", ["T2"]),
+    task("T4", "Create the paper outline", "todo", ["T3"]),
+    task("T5", "Draft the paper", "todo", ["T2", "T3", "T4"]),
   ],
 });
 refineTest(
@@ -431,7 +412,7 @@ refineTest(
 
 const idempotentPlan = assignment({
   id: "idempotency-plan",
-  tasks: [task("T1", "Collect academic references", "in_progress", 120)],
+  tasks: [task("T1", "Collect academic references", "in_progress")],
 });
 refineTest(
   10,
@@ -444,12 +425,12 @@ refineTest(
 const rebuildPlan = assignment({
   id: "rebuild-plan",
   tasks: [
-    task("T1", "Review assignment requirements", "completed", 30),
-    task("T2", "Collect sources", "completed", 180, ["T1"]),
-    task("T3", "Create research outline", "completed", 90, ["T2"]),
-    task("T4", "Read and synthesize evidence", "todo", 180, ["T2"]),
-    task("T5", "Draft paper", "todo", 300, ["T3", "T4"]),
-    task("T6", "Revise and submit", "todo", 120, ["T5"]),
+    task("T1", "Review assignment requirements", "completed"),
+    task("T2", "Collect sources", "completed", ["T1"]),
+    task("T3", "Create research outline", "completed", ["T2"]),
+    task("T4", "Read and synthesize evidence", "todo", ["T2"]),
+    task("T5", "Draft paper", "todo", ["T3", "T4"]),
+    task("T6", "Revise and submit", "todo", ["T5"]),
   ],
 });
 refineTest(
@@ -465,10 +446,10 @@ refineTest(
 const mixedLanguagePlan = assignment({
   id: "mixed-language-plan",
   tasks: [
-    task("T1", "Collect research sources", "completed", 180),
-    task("T2", "Complete outline", "completed", 90, ["T1"]),
-    task("T3", "Organize evidence", "todo", 120, ["T1"]),
-    task("T4", "Draft paper", "todo", 300, ["T2", "T3"]),
+    task("T1", "Collect research sources", "completed"),
+    task("T2", "Complete outline", "completed", ["T1"]),
+    task("T3", "Organize evidence", "todo", ["T1"]),
+    task("T4", "Draft paper", "todo", ["T2", "T3"]),
   ],
 });
 refineTest(
@@ -487,7 +468,6 @@ const presentationInput = {
     "I need to prepare a presentation about reinforcement learning. It is due in 7 days, and I haven't started yet. Can you help me break it down?",
   deliverable: "Presentation about reinforcement learning",
   deadline: "2026-12-03T10:00:00.000Z",
-  priority: "high",
 };
 if (shouldRun(13)) {
   console.log("[13/15] running Switching Conversation Language");
@@ -541,9 +521,9 @@ const rlDiscussionPlan = assignment({
   deliverable: "Presentation",
   language: "zh",
   tasks: [
-    task("T1", "Research reinforcement learning", "in_progress", 120),
-    task("T2", "Create presentation outline", "todo", 60, ["T1"]),
-    task("T3", "Build slides", "todo", 180, ["T2"]),
+    task("T1", "Research reinforcement learning", "in_progress"),
+    task("T2", "Create presentation outline", "todo", ["T1"]),
+    task("T3", "Build slides", "todo", ["T2"]),
   ],
 });
 refineTest(

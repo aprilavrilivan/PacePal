@@ -10,7 +10,7 @@
 
 ### B. Create the assignment
 
-1. The student enters the title, requirements, expected deliverable, deadline, and priority.
+1. The student enters the title and deadline.
 2. PacePal validates the deadline and required fields.
 3. The assignment is saved before AI processing begins, preventing input loss.
 
@@ -18,9 +18,9 @@
 
 1. PacePal reviews the supplied requirements.
 2. If critical information is missing, it asks one or a few focused questions.
-3. AI returns structured proposed subtasks with durations, completion criteria, difficulty, and dependencies.
+3. AI returns structured proposed subtasks with completion criteria and dependencies.
 4. The student can edit, delete, add, reorder, or further decompose a subtask.
-5. PacePal validates the plan, including dependency cycles and total duration.
+5. PacePal validates the plan, including dependency cycles.
 6. The student explicitly approves the plan.
 
 ### D. Review and adjust the schedule
@@ -33,15 +33,15 @@
 ### E. Decide what to do now
 
 1. From the dashboard or pet, the student opens a quick check-in.
-2. The student reports available time and current energy.
-3. PacePal recommends one eligible subtask and explains why it fits.
+2. The student chooses a focus duration in five-minute increments.
+3. PacePal recommends the next eligible subtask in project order.
 4. The student starts it, selects an alternative, postpones, or asks for a smaller step.
 
 ### F. Execute and record progress
 
 1. PacePal records the start of a study session.
 2. The student can pause or resume the session.
-3. On completion, the student records whether the subtask is complete and optionally adjusts actual or remaining time.
+3. On completion, PacePal records whether the subtask is complete and accumulates focused minutes.
 4. PacePal updates assignment progress and provides brief positive feedback.
 5. The remaining schedule is recalculated when status or timing changes.
 
@@ -61,7 +61,6 @@
 3. It responds with one of the following:
    - a smaller first action;
    - a further task breakdown;
-   - a lower-energy alternative;
    - a schedule adjustment if time is the obstacle.
 4. The student chooses an action before the task state changes.
 

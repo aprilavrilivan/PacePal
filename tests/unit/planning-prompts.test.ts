@@ -14,9 +14,7 @@ function splitAssignment(): Assignment {
     id: `task-${index}`,
     title: `Task ${index}`,
     description: "",
-    estimatedMinutes: 30,
     completionCriteria: "Done",
-    difficulty: "medium",
     dependencies: [],
     status: "todo",
     actualMinutes: 0,
@@ -32,7 +30,6 @@ function splitAssignment(): Assignment {
     requirements: "",
     deliverable: "",
     deadline: "2026-12-10T18:00:00.000Z",
-    priority: "medium",
     subtasks: [
       task(1, { title: "确定论文题目", description: "收缩研究范围" }),
       task(2, {
@@ -46,7 +43,7 @@ function splitAssignment(): Assignment {
     ],
     schedule: [],
     scheduleVersion: 3,
-    checkIn: { availableMinutes: 30, energy: "medium" },
+    checkIn: { availableMinutes: 30 },
     scheduleNotice: "",
     chatMessages: [],
     language: "zh",

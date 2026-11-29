@@ -150,7 +150,6 @@ export function buildSchedule(
     const date = dates[dateIndex]!;
     blocks.push({
       date,
-      durationMinutes: task.estimatedMinutes,
       id: previous?.id ?? `block-${task.id}`,
       locked: false,
       order: previous?.order ?? orderById.get(task.id) ?? 0,

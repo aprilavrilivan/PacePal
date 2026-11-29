@@ -13,8 +13,6 @@ const baseTask: Subtask = {
   completionCriteria: "Done",
   dependencies: [],
   description: "Do the work",
-  difficulty: "medium",
-  estimatedMinutes: 45,
   id: "task-1",
   postponedUntil: null,
   status: "todo",
@@ -25,43 +23,36 @@ describe("recommendNextTask", () => {
   it("does not recommend work with an incomplete dependency", () => {
     const recommendation = recommendNextTask(
       [baseTask, { ...baseTask, dependencies: ["task-1"], id: "task-2" }],
-      { availableMinutes: 60, energy: "high" },
+      { availableMinutes: 60 },
     );
 
     expect(recommendation?.task.id).toBe("task-1");
   });
 
-  it("prefers an active task and offers partial progress", () => {
+  it("prefers an active task and uses the chosen focus duration", () => {
     const recommendation = recommendNextTask(
       [
-        { ...baseTask, estimatedMinutes: 90, status: "in_progress" },
-        { ...baseTask, id: "task-2", estimatedMinutes: 20 },
+        { ...baseTask, status: "in_progress" },
+        { ...baseTask, id: "task-2" },
       ],
-      { availableMinutes: 30, energy: "medium" },
+      { availableMinutes: 35 },
     );
 
     expect(recommendation).toMatchObject({
-      isPartial: true,
-      suggestedMinutes: 30,
+      suggestedMinutes: 35,
       task: { id: "task-1" },
     });
   });
 });
 
-function assignment(
-  id: string,
-  priority: Assignment["priority"],
-  deadline: string,
-  task: Subtask,
-): Assignment {
+function assignment(id: string, deadline: string, task: Subtask): Assignment {
   return {
     chatMessages: [],
-    checkIn: { availableMinutes: 30, energy: "medium" },
+    checkIn: { availableMinutes: 30 },
     createdAt: "2026-11-20T10:00:00.000Z",
     deadline,
     deliverable: "Report",
     id,
-    priority,
     requirements: "Complete the work",
     schedule: [],
     scheduleNotice: "",
@@ -76,14 +67,13 @@ describe("recommendAcrossAssignments", () => {
   it("ranks executable subtasks across every assignment", () => {
     const result = recommendAcrossAssignments(
       [
-        assignment("low-priority", "low", "2026-12-20T18:00:00.000Z", baseTask),
-        assignment("urgent", "high", "2026-11-22T18:00:00.000Z", {
+        assignment("later", "2026-12-20T18:00:00.000Z", baseTask),
+        assignment("urgent", "2026-11-22T18:00:00.000Z", {
           ...baseTask,
           id: "urgent-task",
-          difficulty: "low",
         }),
       ],
-      { availableMinutes: 30, energy: "medium" },
+      { availableMinutes: 30 },
       new Date("2026-11-21T18:00:00.000Z"),
     );
 
@@ -97,13 +87,13 @@ describe("recommendAcrossAssignments", () => {
   it("limits recommendations to the selected daily project tasks", () => {
     const result = recommendAcrossAssignments(
       [
-        assignment("act", "high", "2026-12-20T18:00:00.000Z", baseTask),
-        assignment("fin", "low", "2026-12-20T18:00:00.000Z", {
+        assignment("act", "2026-12-20T18:00:00.000Z", baseTask),
+        assignment("fin", "2026-12-20T18:00:00.000Z", {
           ...baseTask,
           id: "fin-task",
         }),
       ],
-      { availableMinutes: 30, energy: "medium" },
+      { availableMinutes: 30 },
       new Date("2026-11-21T18:00:00.000Z"),
       new Set(["fin::fin-task"]),
     );
@@ -117,12 +107,7 @@ describe("recommendAcrossAssignments", () => {
 
 describe("recommendDailyTask", () => {
   it("uses the project subtask order for work explicitly scheduled today", () => {
-    const project = assignment(
-      "project",
-      "medium",
-      "2026-12-20T18:00:00.000Z",
-      baseTask,
-    );
+    const project = assignment("project", "2026-12-20T18:00:00.000Z", baseTask);
     project.subtasks = [
       {
         ...baseTask,
@@ -140,7 +125,7 @@ describe("recommendDailyTask", () => {
 
     const result = recommendDailyTask(
       project,
-      { availableMinutes: 30, energy: "medium" },
+      { availableMinutes: 30 },
       new Set(["project::first-today", "project::second-today"]),
     );
 

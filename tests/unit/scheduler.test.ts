@@ -10,8 +10,6 @@ function task(id: string, dependencies: string[] = []): Subtask {
     completionCriteria: `${id} done`,
     dependencies,
     description: id,
-    difficulty: "medium",
-    estimatedMinutes: 60,
     id,
     postponedUntil: null,
     status: "todo",
@@ -54,9 +52,9 @@ describe("buildSchedule", () => {
     ).toHaveLength(2);
   });
 
-  it("never splits a long subtask across days", () => {
+  it("never duplicates a subtask across days", () => {
     const result = buildSchedule(
-      [{ ...task("long-task"), estimatedMinutes: 600 }],
+      [task("single-task")],
       "2026-11-25T23:00",
       new Date("2026-11-20T09:00:00"),
     );
@@ -64,8 +62,7 @@ describe("buildSchedule", () => {
     expect(result.blocks).toHaveLength(1);
     expect(result.blocks[0]).toMatchObject({
       date: "2026-11-20",
-      durationMinutes: 600,
-      subtaskId: "long-task",
+      subtaskId: "single-task",
     });
   });
 
@@ -91,7 +88,6 @@ describe("buildSchedule", () => {
       [
         {
           date: "2026-11-22",
-          durationMinutes: 60,
           id: "manual-research",
           locked: true,
           order: 0,
@@ -110,7 +106,7 @@ describe("buildSchedule", () => {
   });
 
   it("collapses legacy split blocks into one block per subtask", () => {
-    const source = { ...task("legacy"), estimatedMinutes: 180 };
+    const source = task("legacy");
     const result = buildSchedule(
       [source],
       "2026-11-23T23:00",
@@ -118,7 +114,6 @@ describe("buildSchedule", () => {
       [
         {
           date: "2026-11-20",
-          durationMinutes: 60,
           id: "legacy-1",
           locked: false,
           order: 0,
@@ -126,7 +121,6 @@ describe("buildSchedule", () => {
         },
         {
           date: "2026-11-21",
-          durationMinutes: 60,
           id: "legacy-2",
           locked: false,
           order: 0,
@@ -138,7 +132,6 @@ describe("buildSchedule", () => {
     expect(result.blocks).toHaveLength(1);
     expect(result.blocks[0]).toMatchObject({
       date: "2026-11-20",
-      durationMinutes: 180,
       id: "legacy-1",
     });
   });

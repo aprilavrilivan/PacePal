@@ -70,7 +70,6 @@ describe("local state ownership", () => {
     expect(state.focusSelection).toBeNull();
     expect(state.assignments[0]?.checkIn).toEqual({
       availableMinutes: 30,
-      energy: "medium",
     });
     expect(state.assignments[0]?.scheduleNotice).toBe("");
     expect(state.assignments[0]?.subtasks[0]).toMatchObject({
@@ -81,6 +80,11 @@ describe("local state ownership", () => {
     expect(state.assignments[0]?.schedule[0].locked).toBe(false);
     expect("startTime" in state.assignments[0]!.schedule[0]!).toBe(false);
     expect("availability" in state.assignments[0]!).toBe(false);
+    expect("priority" in state.assignments[0]!).toBe(false);
     expect("unscheduledMinutes" in state.assignments[0]!).toBe(false);
+    expect("estimatedMinutes" in state.assignments[0]!.subtasks[0]!).toBe(
+      false,
+    );
+    expect("durationMinutes" in state.assignments[0]!.schedule[0]!).toBe(false);
   });
 });

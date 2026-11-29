@@ -195,16 +195,13 @@ function taskFromDraft(
     id,
     title: draft.title,
     description: draft.description,
-    estimatedMinutes: draft.estimatedMinutes,
     completionCriteria: draft.completionCriteria,
-    difficulty: draft.difficulty,
     dependencies,
     status: "todo",
     actualMinutes: 0,
     activeSince: null,
     postponedUntil: null,
     phase: draft.phase,
-    taskPriority: draft.priority,
   };
 }
 
@@ -261,7 +258,6 @@ function planComparable(assignment: Assignment) {
     requirements: assignment.requirements,
     deliverable: assignment.deliverable,
     deadline: assignment.deadline,
-    priority: assignment.priority,
     subtasks: assignment.subtasks,
   };
 }
@@ -314,18 +310,6 @@ function statusAfterMerge(tasks: Subtask[]): Subtask["status"] {
   if (tasks.some((task) => task.status === "paused")) return "paused";
   if (tasks.some((task) => task.status === "postponed")) return "postponed";
   return "todo";
-}
-
-const priorityRank = { low: 0, medium: 1, high: 2 } as const;
-const difficultyRank = { low: 0, medium: 1, high: 2 } as const;
-
-function strongestValue<T extends keyof typeof priorityRank>(
-  values: T[],
-  rank: Record<T, number>,
-) {
-  return values.reduce((best, value) =>
-    rank[value] > rank[best] ? value : best,
-  );
 }
 
 function joinedText(values: string[], maxLength: number) {
@@ -405,18 +389,6 @@ export function buildTaskGroupingOperations(
             tasks.map((task) => task.completionCriteria),
             600,
           ),
-          estimatedMinutes: tasks.reduce(
-            (total, task) => total + task.estimatedMinutes,
-            0,
-          ),
-          difficulty: strongestValue(
-            tasks.map((task) => task.difficulty),
-            difficultyRank,
-          ),
-          priority: strongestValue(
-            tasks.map((task) => task.taskPriority ?? assignment.priority),
-            priorityRank,
-          ),
           dependencies: [],
           phase: tasks[0]!.phase ?? "计划执行",
         },
@@ -440,18 +412,11 @@ export function buildTaskSplitOperations(
   if (source?.status === "completed") {
     issues.push("Completed tasks cannot be split.");
   }
-  if (source && proposal.titles.length * 5 > source.estimatedMinutes) {
-    issues.push("The source task is too short for that many subtasks.");
-  }
   if (new Set(proposal.titles).size !== proposal.titles.length) {
     issues.push("Split task titles must be unique.");
   }
   if (issues.length > 0 || !source) throw new PlanValidationError(issues);
 
-  const baseMinutes = Math.floor(
-    source.estimatedMinutes / proposal.titles.length,
-  );
-  const remainder = source.estimatedMinutes % proposal.titles.length;
   return [
     {
       type: "split_task",
@@ -460,10 +425,7 @@ export function buildTaskSplitOperations(
         tempId: `split-${index + 1}`,
         title,
         description: joinedText([source.description, title], 1200),
-        estimatedMinutes: baseMinutes + (index < remainder ? 1 : 0),
         completionCriteria: joinedText([`${title}已完成。`], 600),
-        difficulty: source.difficulty,
-        priority: source.taskPriority ?? assignment.priority,
         dependencies: index === 0 ? [] : [`split-${index}`],
         phase: source.phase ?? "计划执行",
       })),
@@ -501,7 +463,6 @@ export function applyPlanOperations(
     requirements: assignment.requirements,
     deliverable: assignment.deliverable,
     deadline: assignment.deadline,
-    priority: assignment.priority,
   };
 
   for (const operation of rawOperations) {
@@ -548,18 +509,9 @@ export function applyPlanOperations(
         ...(changes.description === undefined
           ? {}
           : { description: changes.description }),
-        ...(changes.estimatedMinutes === undefined
-          ? {}
-          : { estimatedMinutes: changes.estimatedMinutes }),
         ...(changes.completionCriteria === undefined
           ? {}
           : { completionCriteria: changes.completionCriteria }),
-        ...(changes.difficulty === undefined
-          ? {}
-          : { difficulty: changes.difficulty }),
-        ...(changes.priority === undefined
-          ? {}
-          : { taskPriority: changes.priority }),
         ...(changes.phase === undefined ? {} : { phase: changes.phase }),
         ...(changes.dependencies === undefined
           ? {}
@@ -816,7 +768,6 @@ export function snapshotPlan(
     requirements: assignment.requirements,
     deliverable: assignment.deliverable,
     deadline: assignment.deadline,
-    priority: assignment.priority,
     subtasks: assignment.subtasks,
     language,
     planVersion: assignment.planVersion ?? 1,

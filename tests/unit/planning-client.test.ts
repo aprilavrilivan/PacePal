@@ -8,7 +8,6 @@ import {
 const assignment = {
   deadline: "2026-12-15T18:00",
   deliverable: "课程论文",
-  priority: "medium" as const,
   requirements: "完成资料整理、初稿和复核。",
   title: "课程论文",
 };

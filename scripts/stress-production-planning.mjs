@@ -21,16 +21,13 @@ function task(index, count = 10) {
     id: `T${index}`,
     title: `研究任务 ${index}`,
     description: `完成研究工作 ${index}，保留其必要产出。`,
-    estimatedMinutes: 20 + index * 5,
     completionCriteria: `研究工作 ${index} 已完成。`,
-    difficulty: index > count * 0.7 ? "high" : "medium",
     dependencies: index === 1 ? [] : [`T${index - 1}`],
     status: index === 1 ? "completed" : "todo",
     actualMinutes: index === 1 ? 25 : 0,
     activeSince: null,
     postponedUntil: null,
     phase: index <= count / 2 ? "研究" : "产出",
-    taskPriority: index <= count / 2 ? "high" : "medium",
   };
 }
 
@@ -43,13 +40,12 @@ function assignment(count = 10) {
     requirements: "完成一份研究报告，所有既有任务内容都必须保留。",
     deliverable: "研究报告",
     deadline: "2026-12-20T18:00:00.000Z",
-    priority: "high",
     subtasks: Array.from({ length: count }, (_, index) =>
       task(index + 1, count),
     ),
     schedule: [],
     scheduleVersion: 2,
-    checkIn: { availableMinutes: 30, energy: "medium" },
+    checkIn: { availableMinutes: 30 },
     scheduleNotice: "",
     chatMessages: [],
     language: "zh",
@@ -149,7 +145,6 @@ const cases = [
         "两周内完成3000字报告，分析短视频推荐算法对大学生新闻获取的影响；至少引用6篇学术文献，使用APA格式，需要检索、分析、写作、复核和提交。",
       deliverable: "3000字报告",
       deadline: "2026-12-20T18:00:00.000Z",
-      priority: "high",
     }),
     check: (response) =>
       response.status === 200 &&
@@ -210,8 +205,9 @@ const cases = [
         response.body?.changed === true &&
         tasks.length === 6 &&
         tasks.some((item) => item.id === "T1" && item.status === "completed") &&
-        tasks.reduce((total, item) => total + item.estimatedMinutes, 0) ===
-          475 &&
+        tasks.every(
+          (item) => item.title && item.description && item.completionCriteria,
+        ) &&
         planIssues(response.body?.plan).length === 0
       );
     },

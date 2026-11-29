@@ -23,7 +23,6 @@ import {
   type AssignmentInput,
   type AppState,
   type ChatMessage,
-  type Energy,
   type Subtask,
 } from "@/features/pacepal/model";
 import {
@@ -61,7 +60,6 @@ type FocusTimerState = TaskSelection & {
 };
 type TodayPlanDraftItem = TaskSelection & {
   blockId: string;
-  durationMinutes: number;
 };
 type FloatingPosition = { bottom: number; right: number };
 type TodayPlanDragState = {
@@ -80,7 +78,6 @@ const emptyForm: AssignmentInput = {
   requirements: "",
   deliverable: "",
   deadline: "",
-  priority: "medium",
 };
 
 const fieldClassName =
@@ -243,7 +240,6 @@ function planningFingerprint(assignment: Assignment) {
     requirements: assignment.requirements,
     deliverable: assignment.deliverable,
     deadline: assignment.deadline,
-    priority: assignment.priority,
     subtasks: assignment.subtasks,
   });
 }
@@ -530,7 +526,7 @@ export function PacePalApp() {
     () =>
       recommendAcrossAssignments(
         assignments,
-        assignment?.checkIn ?? { availableMinutes: 30, energy: "medium" },
+        assignment?.checkIn ?? { availableMinutes: 30 },
         new Date(),
         todayTaskKeys,
       ),
@@ -678,7 +674,6 @@ export function PacePalApp() {
       requirements: assignment.requirements,
       deliverable: assignment.deliverable,
       deadline: assignment.deadline,
-      priority: assignment.priority,
     });
     setErrors({});
     setScreen("create");
@@ -716,7 +711,7 @@ export function PacePalApp() {
       subtasks: [],
       schedule: [],
       scheduleVersion: 3,
-      checkIn: { availableMinutes: 30, energy: "medium" },
+      checkIn: { availableMinutes: 30 },
       scheduleNotice: "",
       chatMessages: [],
     };
@@ -731,19 +726,6 @@ export function PacePalApp() {
     setTaskAdjustmentMode("ai");
     setDashboardView("tasks");
     setScreen("dashboard");
-  }
-
-  function updateAssignmentPriority(
-    assignmentId: string,
-    priority: AssignmentInput["priority"],
-  ) {
-    updateAssignment(
-      (current) => ({
-        ...current,
-        priority,
-      }),
-      assignmentId,
-    );
   }
 
   function updateSubtask(id: string, patch: Partial<Subtask>) {
@@ -794,9 +776,7 @@ export function PacePalApp() {
           id,
           title: "新任务",
           description: "新任务",
-          estimatedMinutes: 30,
           completionCriteria: "新任务已完成",
-          difficulty: "medium",
           dependencies: [],
           status: "todo",
           postponedUntil: null,
@@ -843,8 +823,6 @@ export function PacePalApp() {
           completionCriteria: "新子任务已完成",
           dependencies: [],
           description: "新子任务",
-          difficulty: "medium",
-          estimatedMinutes: 30,
           id,
           postponedUntil: null,
           status: "todo",
@@ -890,7 +868,7 @@ export function PacePalApp() {
     }
 
     const invalidTask = assignment.subtasks.some(
-      (subtask) => !subtask.title.trim() || subtask.estimatedMinutes < 5,
+      (subtask) => !subtask.title.trim(),
     );
 
     if (invalidTask) {
@@ -1063,8 +1041,6 @@ export function PacePalApp() {
         completionCriteria: "留下一个可以继续推进的结果",
         dependencies: target.dependencies,
         description: `先为“${target.title}”完成一个最小可行动步骤。`,
-        difficulty: "low",
-        estimatedMinutes: 15,
         id: smallTaskId,
         postponedUntil: null,
         status: "todo",
@@ -1180,7 +1156,6 @@ export function PacePalApp() {
       todayBlocks.map(({ assignment: item, block }) => ({
         assignmentId: item.id,
         blockId: block.id,
-        durationMinutes: block.durationMinutes,
         subtaskId: block.subtaskId,
       })),
     );
@@ -1208,7 +1183,6 @@ export function PacePalApp() {
             {
               assignmentId,
               blockId: createId("block"),
-              durationMinutes: Math.min(targetTask.estimatedMinutes, 60),
               subtaskId,
             },
           ],
@@ -1233,7 +1207,6 @@ export function PacePalApp() {
     const normalized = todayPlanDraft.map((item, order) => ({
       ...item,
       date: today,
-      durationMinutes: Math.max(5, item.durationMinutes),
       locked: true,
       order,
     }));
@@ -1254,7 +1227,6 @@ export function PacePalApp() {
           ),
           ...selected.map((block) => ({
             date: block.date,
-            durationMinutes: block.durationMinutes,
             id: block.blockId,
             locked: block.locked,
             order: block.order,
@@ -1437,7 +1409,6 @@ export function PacePalApp() {
           requirements,
           deliverable: assignment.deliverable,
           deadline: assignment.deadline,
-          priority: assignment.priority,
         });
         assertCurrentPlan();
         const assistantMessage: ChatMessage = {
@@ -1867,9 +1838,6 @@ export function PacePalApp() {
                             {subtask.title}
                           </h2>
                         </div>
-                        <span className="shrink-0 text-sm text-slate-500">
-                          {subtask.estimatedMinutes} 分钟
-                        </span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1">
                         <button
@@ -2058,9 +2026,10 @@ export function PacePalApp() {
           block.subtaskId === recommendedTask.id && block.date === todayKey,
       ) ?? null)
     : null;
-  const remainingMinutes = assignment.subtasks
-    .filter((task) => task.status !== "completed")
-    .reduce((total, task) => total + task.estimatedMinutes, 0);
+  const totalFocusedMinutes = assignment.subtasks.reduce(
+    (total, task) => total + task.actualMinutes,
+    0,
+  );
   const pendingTaskOptions = assignments.flatMap((item) =>
     item.subtasks
       .filter(
@@ -2110,42 +2079,17 @@ export function PacePalApp() {
   const focusTimerRunning =
     recommendedTask?.status === "in_progress" &&
     Boolean(activeFocusTimer?.startedAt);
-  const todayScheduledSeconds = todayBlocks.reduce(
-    (total, { block }) => total + block.durationMinutes * 60,
-    0,
-  );
-  const todayWorkedSeconds = todayBlocks.reduce(
+  const todayCompletedTasks = todayBlocks.reduce(
     (total, { assignment: item, block }) => {
       const task = item.subtasks.find(
         (subtask) => subtask.id === block.subtaskId,
       );
-      if (!task) return total;
-      if (task.status === "completed") {
-        return total + block.durationMinutes * 60;
-      }
-      const liveSeconds = task.activeSince
-        ? Math.max(
-            0,
-            Math.floor(
-              (clockTick - new Date(task.activeSince).getTime()) / 1_000,
-            ),
-          )
-        : 0;
-      return (
-        total +
-        Math.min(
-          block.durationMinutes * 60,
-          task.actualMinutes * 60 + liveSeconds,
-        )
-      );
+      return total + (task?.status === "completed" ? 1 : 0);
     },
     0,
   );
-  const todayProgress = todayScheduledSeconds
-    ? Math.min(
-        100,
-        Math.round((todayWorkedSeconds / todayScheduledSeconds) * 100),
-      )
+  const todayProgress = todayBlocks.length
+    ? Math.round((todayCompletedTasks / todayBlocks.length) * 100)
     : 0;
   const focusAssignmentSelector =
     todayAssignmentOptions.length > 0 ? (
@@ -2264,6 +2208,9 @@ export function PacePalApp() {
                           <h3 className="max-w-2xl bg-gradient-to-br from-slate-950 via-violet-950 to-indigo-700 bg-clip-text text-4xl font-semibold tracking-[-0.045em] text-transparent sm:text-5xl lg:text-[3.5rem] lg:leading-[1.04]">
                             {recommendedTask.title}
                           </h3>
+                          <p className="mt-5 text-base font-semibold text-slate-500">
+                            已专注 {recommendedTask.actualMinutes} 分钟
+                          </p>
                           {recommendedBlock ? (
                             <p className="mt-6 text-sm font-semibold text-slate-500">
                               {formatScheduleDate(recommendedBlock.date)}
@@ -2389,45 +2336,48 @@ export function PacePalApp() {
                   )}
 
                   <div className="focus-panel hover-lift mt-4 rounded-[1.5rem] px-6 py-6 sm:px-8 lg:px-10">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="计划用时">
-                        <select
-                          className={fieldClassName}
-                          id="check-in-time"
-                          onChange={(event) =>
-                            updateFocusBudget(Number(event.target.value))
-                          }
-                          value={
+                    <FormField htmlFor="check-in-time" label="专注时间">
+                      <div className="mt-3 flex items-center gap-3">
+                        <input
+                          className={`${fieldClassName} mt-0`}
+                          defaultValue={
                             focusAssignment?.checkIn.availableMinutes ??
                             assignment.checkIn.availableMinutes
                           }
-                        >
-                          <option value={15}>15 分钟</option>
-                          <option value={30}>30 分钟</option>
-                          <option value={60}>60 分钟</option>
-                          <option value={90}>90 分钟</option>
-                        </select>
-                      </FormField>
-                      <FormField label="精力">
-                        <select
-                          className={fieldClassName}
-                          id="check-in-energy"
-                          onChange={(event) =>
-                            updateCheckIn({
-                              energy: event.target.value as Energy,
-                            })
-                          }
-                          value={
-                            focusAssignment?.checkIn.energy ??
-                            assignment.checkIn.energy
-                          }
-                        >
-                          <option value="low">较低</option>
-                          <option value="medium">正常</option>
-                          <option value="high">充足</option>
-                        </select>
-                      </FormField>
-                    </div>
+                          id="check-in-time"
+                          key={focusAssignment?.id ?? assignment.id}
+                          max={1440}
+                          min={5}
+                          onBlur={(event) => {
+                            const parsed = Number(event.target.value);
+                            const normalized = clamp(
+                              Math.round(
+                                (Number.isFinite(parsed) ? parsed : 30) / 5,
+                              ) * 5,
+                              5,
+                              1440,
+                            );
+                            event.target.value = String(normalized);
+                            updateFocusBudget(normalized);
+                          }}
+                          onChange={(event) => {
+                            const parsed = Number(event.target.value);
+                            if (
+                              parsed >= 5 &&
+                              parsed <= 1440 &&
+                              parsed % 5 === 0
+                            ) {
+                              updateFocusBudget(parsed);
+                            }
+                          }}
+                          step={5}
+                          type="number"
+                        />
+                        <span className="shrink-0 font-semibold text-slate-500">
+                          分钟
+                        </span>
+                      </div>
+                    </FormField>
                   </div>
                 </>
               )}
@@ -2560,30 +2510,6 @@ export function PacePalApp() {
                                   <span className="truncate">{item.title}</span>
                                 </span>
                               </span>
-                              <label className="flex items-center gap-2 text-sm font-medium text-slate-500">
-                                <input
-                                  aria-label={`${task.title}今日计划分钟`}
-                                  className="w-20 rounded-lg border border-slate-200 px-3 py-2 text-right text-slate-900 outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                                  min={5}
-                                  onChange={(event) => {
-                                    const durationMinutes = Math.max(
-                                      5,
-                                      Number(event.target.value) || 5,
-                                    );
-                                    setTodayPlanDraft((current) =>
-                                      current.map((entry) =>
-                                        entry.blockId === draft.blockId
-                                          ? { ...entry, durationMinutes }
-                                          : entry,
-                                      ),
-                                    );
-                                  }}
-                                  step={5}
-                                  type="number"
-                                  value={draft.durationMinutes}
-                                />
-                                分钟
-                              </label>
                               <span className="flex flex-wrap items-center gap-1">
                                 <button
                                   aria-label={`上移 ${task.title}`}
@@ -2658,6 +2584,9 @@ export function PacePalApp() {
                           const colors =
                             assignmentColorsById.get(item.id) ??
                             assignmentColors(0);
+                          const task = item.subtasks.find(
+                            (candidate) => candidate.id === block.subtaskId,
+                          );
                           return (
                             <li
                               className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]"
@@ -2670,9 +2599,7 @@ export function PacePalApp() {
                             >
                               <span className="min-w-0">
                                 <span className="block truncate font-semibold text-slate-800">
-                                  {item.subtasks.find(
-                                    (task) => task.id === block.subtaskId,
-                                  )?.title ?? "任务"}
+                                  {task?.title ?? "任务"}
                                 </span>
                                 <span
                                   className="flex items-center gap-1.5 truncate text-sm font-medium"
@@ -2690,7 +2617,7 @@ export function PacePalApp() {
                                 className="text-sm font-semibold"
                                 style={{ color: colors.text }}
                               >
-                                {block.durationMinutes} 分钟
+                                已专注 {task?.actualMinutes ?? 0} 分钟
                               </span>
                             </li>
                           );
@@ -2865,24 +2792,6 @@ export function PacePalApp() {
                         </span>
                       </span>
                     </button>
-                    <label className="absolute top-4 right-4">
-                      <span className="sr-only">{item.title}优先级</span>
-                      <select
-                        aria-label={`${item.title}优先级`}
-                        className="min-h-9 rounded-lg border border-slate-200 bg-white py-1.5 pr-8 pl-3 text-sm font-semibold text-slate-700 shadow-sm transition outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                        onChange={(event) =>
-                          updateAssignmentPriority(
-                            item.id,
-                            event.target.value as AssignmentInput["priority"],
-                          )
-                        }
-                        value={item.priority}
-                      >
-                        <option value="low">低优先级</option>
-                        <option value="medium">中优先级</option>
-                        <option value="high">高优先级</option>
-                      </select>
-                    </label>
                   </article>
                 );
               })}
@@ -2897,7 +2806,7 @@ export function PacePalApp() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="mt-8 font-medium text-slate-500">
                 {assignment.subtasks.length > 0
-                  ? `${remainingMinutes} 分钟待完成`
+                  ? `总共已专注 ${totalFocusedMinutes} 分钟`
                   : "还没有任务拆解"}
               </p>
               <div className="mt-8 flex flex-wrap gap-2">
@@ -3066,8 +2975,7 @@ export function PacePalApp() {
                         </span>
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-slate-500">
                           <span>{statusLabels[subtask.status]}</span>
-                          <span>计划 {subtask.estimatedMinutes} 分钟</span>
-                          <span>实际 {subtask.actualMinutes} 分钟</span>
+                          <span>已专注 {subtask.actualMinutes} 分钟</span>
                         </div>
                         {subtask.status === "blocked" ? (
                           <button
@@ -3460,16 +3368,19 @@ function AppFrame({
 function FormField({
   label,
   error,
+  htmlFor,
   children,
 }: {
   label: string;
   error?: string;
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   const childId =
-    typeof children === "object" && children && "props" in children
+    htmlFor ??
+    (typeof children === "object" && children && "props" in children
       ? (children.props as { id?: string }).id
-      : undefined;
+      : undefined);
 
   return (
     <div>
@@ -3508,9 +3419,6 @@ function ManualSubtaskRow({
   subtask: Subtask;
 }) {
   const [title, setTitle] = useState(subtask.title);
-  const [estimatedMinutes, setEstimatedMinutes] = useState(
-    String(subtask.estimatedMinutes),
-  );
 
   function commitText(
     value: string,
@@ -3521,15 +3429,6 @@ function ManualSubtaskRow({
     const normalized = value.trim() || fallback;
     setValue(normalized);
     if (normalized !== fallback) onChange(patch(normalized));
-  }
-
-  function commitMinutes() {
-    const parsed = Number.parseInt(estimatedMinutes, 10);
-    const normalized = Number.isFinite(parsed) ? Math.max(5, parsed) : 30;
-    setEstimatedMinutes(String(normalized));
-    if (normalized !== subtask.estimatedMinutes) {
-      onChange({ estimatedMinutes: normalized });
-    }
   }
 
   return (
@@ -3544,7 +3443,7 @@ function ManualSubtaskRow({
       }}
       onPointerUp={() => onDrop("")}
     >
-      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto]">
+      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
         <button
           aria-label={`拖动 ${subtask.title}`}
           className="cursor-grab rounded-lg px-2 py-2 text-xl leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:ring-4 focus:ring-violet-500/10 focus:outline-none active:cursor-grabbing"
@@ -3584,22 +3483,6 @@ function ManualSubtaskRow({
           onChange={(event) => setTitle(event.target.value)}
           value={title}
         />
-        <label className="sr-only" htmlFor={`manual-minutes-${subtask.id}`}>
-          预计分钟 {index + 1}
-        </label>
-        <div className="col-start-3 flex shrink-0 items-center gap-2 sm:col-start-auto">
-          <input
-            className="w-20 rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-slate-950 transition outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-            id={`manual-minutes-${subtask.id}`}
-            min={5}
-            onBlur={commitMinutes}
-            onChange={(event) => setEstimatedMinutes(event.target.value)}
-            step={5}
-            type="number"
-            value={estimatedMinutes}
-          />
-          <span className="text-sm font-medium text-slate-500">分钟</span>
-        </div>
         <button
           aria-label={`删除 ${subtask.title}`}
           className={`${textButtonClassName} col-start-3 justify-self-start sm:col-start-auto`}
@@ -3611,10 +3494,7 @@ function ManualSubtaskRow({
         </button>
       </div>
       <p className="mt-2 text-sm font-medium text-slate-400 sm:pl-12">
-        {statusLabels[subtask.status]}
-        {subtask.actualMinutes > 0
-          ? ` · 实际 ${subtask.actualMinutes} 分钟`
-          : ""}
+        {statusLabels[subtask.status]} · 已专注 {subtask.actualMinutes} 分钟
       </p>
     </li>
   );
@@ -3637,19 +3517,6 @@ function SubtaskEditor({
           id={`title-${subtask.id}`}
           value={subtask.title}
           onChange={(event) => onChange({ title: event.target.value })}
-        />
-      </FormField>
-      <FormField label="预计分钟">
-        <input
-          className={fieldClassName}
-          id={`duration-${subtask.id}`}
-          min={5}
-          step={5}
-          type="number"
-          value={subtask.estimatedMinutes}
-          onChange={(event) =>
-            onChange({ estimatedMinutes: Number(event.target.value) })
-          }
         />
       </FormField>
       <div className="flex justify-end">

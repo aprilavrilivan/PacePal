@@ -1,7 +1,7 @@
 import type { Assignment, AssignmentInput } from "@/features/pacepal/model";
 
-export const initialPlanningPromptVersion = "initial-plan-v5";
-export const refinementPromptVersion = "plan-refinement-v6";
+export const initialPlanningPromptVersion = "initial-plan-v6";
+export const refinementPromptVersion = "plan-refinement-v7";
 
 const sharedRules = `
 You are PacePal, a bilingual planning partner. You help the user plan and execute work; you do not complete an academic submission for them.
@@ -14,7 +14,6 @@ Quality rules:
 - Each task must be a meaningful unit of work with a concrete deliverable and completion criterion.
 - Include prerequisites, production, verification, and delivery only when they are relevant.
 - Avoid both vague multi-day tasks and click-by-click micro-steps.
-- Use realistic active-work estimates in minutes without false precision.
 - Dependencies must reference real task identifiers and must form an acyclic graph.
 - Never invent assignment requirements, progress, completed work, or external facts.
 - Keep the user's agency: communicate assumptions and ask one focused question when an ambiguous change could damage existing work.
@@ -62,7 +61,7 @@ Decision rules:
 - For a question or unrelated discussion, give a complete, self-contained answer and return no operations unless the user clearly asks for a saved-plan change. Do not merely introduce the answer, and do not suggest recording it in a task unless asked.
 - For an overwhelmed user, give one small next action and avoid adding a large set of tasks.
 - For progress reports, change status only when the statement clearly supports it. If statements conflict, ask for clarification and return no operations.
-- A pure progress report may use set_status and may use update_task only to record explicit progress in the description of the directly named existing task. When the user reports numeric partial progress (for example, 4 of 6 sources read), record it with update_task while preserving the existing description and without marking the task complete. Do not change its title, estimate, completion criterion, difficulty, priority, phase, or dependencies.
+- A pure progress report may use set_status and may use update_task only to record explicit progress in the description of the directly named existing task. When the user reports numeric partial progress (for example, 4 of 6 sources read), record it with update_task while preserving the existing description and without marking the task complete. Do not change its title, completion criterion, phase, or dependencies.
 - For a pure progress report, never add, split, merge, delete, reorder, or rename tasks, and never rewrite unrelated tasks. Never infer missing downstream tasks from a status update.
 - When a message combines explicit progress with an ambiguous plan change, record only the explicit progress, ask one focused question, and return no other operations.
 - For plan changes, make the smallest sufficient set of operations and preserve unaffected task IDs and completed work.
@@ -71,8 +70,7 @@ Decision rules:
 - Use exact existing task IDs for existing tasks. New tasks need unique tempId values beginning with new-; dependencies may reference existing IDs or new tempIds from this response.
 - add_task, split_task, and merge_tasks descriptions must contain all fields. Use phase names consistent with the plan unless the user requests a new phase.
 - reorder_tasks may name only unfinished tasks and should include only the tasks whose relative order must change.
-- Include reschedule when status, dependency, duration, order, or deadline changes should rebuild the calendar.
-- If the user states an explicit total time constraint that is shorter than the remaining estimates, explain the numeric gap and realistic options, ask which option they prefer, and return no operations. Do not reduce task estimates, scope, or quality before the user chooses.
+- Include reschedule when status, dependency, order, or deadline changes should rebuild the calendar.
 - assistantMessage must accurately describe only changes represented by operations.
 - assistantMessage must be complete and self-contained. Never end after promising an explanation or list with phrases such as "如下", "具体做法如下", "核心区别可以这样讲", "as follows", or "here is". Include the actual explanation or list in the same response.
 - An explicit user request to rebuild, completely replace, or completely rearrange unfinished work is already confirmation: you MUST set confirmation=confirmed, preserve completed tasks, and rebuild only unfinished work. For a deletion, merge, or destructive change that is merely implied or proposed by you, set confirmation=requested, ask one focused confirmation question in assistantMessage, and return no operations.
@@ -86,13 +84,12 @@ export function taskGroupingPrompt(
   targetCount: number,
 ) {
   return JSON.stringify({
-    instruction: `Group every existing task into exactly ${targetCount} ordered groups. Return each existing task id exactly once. Never invent an id. A completed task must remain a one-task group so its history is preserved. Use a concise title for each group. The backend will preserve details, statuses, durations, and rebuild dependencies.`,
+    instruction: `Group every existing task into exactly ${targetCount} ordered groups. Return each existing task id exactly once. Never invent an id. A completed task must remain a one-task group so its history is preserved. Use a concise title for each group. The backend will preserve details and statuses, and rebuild dependencies.`,
     project: assignment.title,
     tasks: assignment.subtasks.map((task) => ({
       id: task.id,
       title: task.title,
       description: task.description,
-      estimatedMinutes: task.estimatedMinutes,
       phase: task.phase,
       status: task.status,
       dependencies: task.dependencies,
@@ -205,15 +202,14 @@ export function taskSplitPrompt(
   const task = assignment.subtasks[sourceTaskIndex - 1]!;
   return JSON.stringify({
     instruction:
-      "Return 2-8 concise, ordered, non-overlapping replacement task titles. Write exactly one title per line with no numbering, bullets, preface, explanation, or JSON. The backend has already selected the task and will preserve its status, total duration, details, and dependencies.",
+      "Return 2-8 concise, ordered, non-overlapping replacement task titles. Write exactly one title per line with no numbering, bullets, preface, explanation, or JSON. The backend has already selected the task and will preserve its status, details, and dependencies.",
     userMessage: message,
     project: assignment.title,
     task: {
       title: task.title,
       description: task.description,
       completionCriteria: task.completionCriteria,
-      estimatedMinutes: task.estimatedMinutes,
-      maximumParts: Math.min(8, Math.floor(task.estimatedMinutes / 5)),
+      maximumParts: 8,
     },
   });
 }
@@ -248,21 +244,16 @@ export function refinementUserPrompt(
       requirements: assignment.requirements,
       deliverable: assignment.deliverable,
       deadline: assignment.deadline,
-      priority: assignment.priority,
       language: assignment.language ?? null,
       planVersion: assignment.planVersion ?? 1,
     },
-    currentCheckIn: assignment.checkIn,
     tasks: assignment.subtasks.map((task) => ({
       id: task.id,
       phase: task.phase ?? null,
       title: task.title,
       description: task.description,
-      estimatedMinutes: task.estimatedMinutes,
       actualMinutes: task.actualMinutes,
       completionCriteria: task.completionCriteria,
-      difficulty: task.difficulty,
-      priority: task.taskPriority ?? null,
       dependencies: task.dependencies,
       status: task.status,
     })),

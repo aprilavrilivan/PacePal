@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-export const prioritySchema = z.enum(["low", "medium", "high"]);
-export const energySchema = z.enum(["low", "medium", "high"]);
 export const subtaskStatusSchema = z.enum([
   "todo",
   "in_progress",
@@ -16,23 +14,19 @@ export const assignmentInputSchema = z.object({
   requirements: z.string().trim().max(12000),
   deliverable: z.string().trim().max(1200),
   deadline: z.string().min(1),
-  priority: prioritySchema,
 });
 
 export const subtaskSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1),
   description: z.string().trim().min(1),
-  estimatedMinutes: z.number().int().min(5),
   completionCriteria: z.string().trim().min(1),
-  difficulty: z.enum(["low", "medium", "high"]),
   dependencies: z.array(z.string()),
   status: subtaskStatusSchema,
   actualMinutes: z.number().int().min(0).default(0),
   activeSince: z.string().nullable().default(null),
   postponedUntil: z.string().nullable().default(null),
   phase: z.string().trim().min(1).optional(),
-  taskPriority: prioritySchema.optional(),
 });
 
 export const planChangeSchema = z.object({
@@ -47,14 +41,12 @@ export const scheduleBlockSchema = z.object({
   id: z.string().min(1),
   subtaskId: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  durationMinutes: z.number().int().positive(),
   locked: z.boolean().default(false),
   order: z.number().int().min(0).default(0),
 });
 
 export const checkInSchema = z.object({
-  availableMinutes: z.number().int().min(5).max(240),
-  energy: energySchema,
+  availableMinutes: z.number().int().min(5).max(1440),
 });
 
 export const chatErrorCodeSchema = z.enum([
@@ -84,7 +76,7 @@ export const assignmentSchema = assignmentInputSchema.extend({
   subtasks: z.array(subtaskSchema),
   schedule: z.array(scheduleBlockSchema),
   scheduleVersion: z.union([z.literal(2), z.literal(3)]).optional(),
-  checkIn: checkInSchema.default({ availableMinutes: 30, energy: "medium" }),
+  checkIn: checkInSchema.default({ availableMinutes: 30 }),
   scheduleNotice: z.string().default(""),
   chatMessages: z.array(chatMessageSchema).default([]),
   language: z.enum(["zh", "en"]).optional(),
@@ -128,7 +120,6 @@ export type AssignmentInput = z.infer<typeof assignmentInputSchema>;
 export type Subtask = z.infer<typeof subtaskSchema>;
 export type ScheduleBlock = z.infer<typeof scheduleBlockSchema>;
 export type CheckIn = z.infer<typeof checkInSchema>;
-export type Energy = z.infer<typeof energySchema>;
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 export type ChatErrorCode = z.infer<typeof chatErrorCodeSchema>;
 export type PlanChange = z.infer<typeof planChangeSchema>;

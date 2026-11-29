@@ -17,7 +17,7 @@ The product is successful only when the following loop works as one connected ex
 3. Let the student review and approve the plan.
 4. Place each subtask on one calendar date in dependency order.
 5. Recommend an appropriate action for the current moment.
-6. Record completion, actual time, postponement, or difficulty.
+6. Record completion, focused minutes, or postponement.
 7. Recalculate the remaining schedule and communicate deadline risk.
 
 ## 2. Target user and initial use case
@@ -56,10 +56,10 @@ Every MVP feature must follow these rules:
 ### 4.2 Assignment management
 
 - Create, read, edit, and delete an assignment.
-- Store title, description, requirements, expected deliverable or word count, deadline, and priority.
+- Store the project title and deadline, with requirements gathered through AI conversation.
 - Display overall progress and the next deadline.
 - Create, edit, reorder, and delete subtasks.
-- Store each subtask's title, description, estimated duration, completion criteria, difficulty, dependencies, and status.
+- Store each subtask's title, description, completion criteria, dependencies, status, and focused minutes.
 
 ### 4.3 Conversational AI planning
 
@@ -84,16 +84,16 @@ Every MVP feature must follow these rules:
 
 ### 4.5 Context-aware next-step recommendation
 
-- Ask how much time the user has and their current energy level.
+- Let the user choose a focus duration in five-minute increments.
 - Only recommend eligible work whose required dependencies are complete.
-- Consider urgency, difficulty, duration, energy, and recent progress.
-- Show one primary recommendation, its estimated duration, completion criteria, and a concise reason.
+- Recommend dependency-ready work in the project's execution order.
+- Show one primary recommendation and its accumulated focused minutes.
 - Let the user start it, choose another task, postpone it, or ask for help.
 
 ### 4.6 Execution and progress
 
 - Start, pause, resume, complete, postpone, or mark a subtask as blocked.
-- Record planned and actual time.
+- Accumulate actual focused minutes from focus sessions.
 - Show assignment-level progress derived from real subtask state.
 - Provide an "I'm stuck" path that offers a smaller action or further decomposition.
 

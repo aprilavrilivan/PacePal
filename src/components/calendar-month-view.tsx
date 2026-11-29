@@ -578,7 +578,7 @@ export function CalendarMonthView({
                                     color: colors.text,
                                   }}
                                   tabIndex={isDragged ? -1 : undefined}
-                                  title={`第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle} · ${entry.block.durationMinutes} 分钟；拖动可改期或调整顺序`}
+                                  title={`第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle}；拖动可改期或调整顺序`}
                                   type="button"
                                 >
                                   <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">

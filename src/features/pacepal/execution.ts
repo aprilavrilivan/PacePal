@@ -1,7 +1,6 @@
 import type { Assignment, CheckIn, Subtask } from "@/features/pacepal/model";
 
 export type TaskRecommendation = {
-  isPartial: boolean;
   suggestedMinutes: number;
   task: Subtask;
 };
@@ -12,7 +11,6 @@ export type GlobalTaskRecommendation = TaskRecommendation & {
   score: number;
 };
 
-const energyRank = { low: 1, medium: 2, high: 3 } as const;
 const statusRank: Record<Subtask["status"], number> = {
   in_progress: 50,
   paused: 40,
@@ -49,17 +47,11 @@ export function recommendNextTask(
         (!task.postponedUntil || task.postponedUntil <= today) &&
         task.dependencies.every((dependency) => completed.has(dependency)),
     )
-    .map((task, index) => {
-      const fitsTime = task.estimatedMinutes <= checkIn.availableMinutes;
-      const fitsEnergy =
-        energyRank[task.difficulty] <= energyRank[checkIn.energy];
-      return {
-        index,
-        score:
-          statusRank[task.status] + (fitsTime ? 20 : 0) + (fitsEnergy ? 10 : 0),
-        task,
-      };
-    })
+    .map((task, index) => ({
+      index,
+      score: statusRank[task.status],
+      task,
+    }))
     .sort(
       (left, right) => right.score - left.score || left.index - right.index,
     );
@@ -68,17 +60,10 @@ export function recommendNextTask(
   if (!task) return null;
 
   return {
-    isPartial: task.estimatedMinutes > checkIn.availableMinutes,
-    suggestedMinutes: Math.min(task.estimatedMinutes, checkIn.availableMinutes),
+    suggestedMinutes: checkIn.availableMinutes,
     task,
   };
 }
-
-const priorityScore: Record<Assignment["priority"], number> = {
-  high: 30,
-  medium: 20,
-  low: 10,
-};
 
 export function recommendAcrossAssignments(
   assignments: Assignment[],
@@ -112,36 +97,16 @@ export function recommendAcrossAssignments(
         continue;
       }
 
-      const fitsTime = task.estimatedMinutes <= checkIn.availableMinutes;
-      const fitsEnergy =
-        energyRank[task.difficulty] <= energyRank[checkIn.energy];
       const continuity =
         task.status === "in_progress" ? 16 : task.status === "paused" ? 8 : 0;
-      const score =
-        priorityScore[assignment.priority] +
-        urgency +
-        (fitsEnergy ? 15 : -10) +
-        (fitsTime ? 10 : 4) +
-        continuity;
-      const reasons = [
-        daysRemaining < 3
-          ? "临近截止"
-          : assignment.priority === "high"
-            ? "优先级高"
-            : "当前可推进",
-        fitsEnergy ? "匹配当前精力" : "建议先完成一部分",
-        fitsTime ? "适合可用时间" : `先做 ${checkIn.availableMinutes} 分钟`,
-      ];
+      const score = urgency + continuity;
+      const reasons = daysRemaining < 3 ? ["临近截止"] : [];
 
       candidates.push({
         assignment,
-        isPartial: !fitsTime,
         reasons,
         score,
-        suggestedMinutes: Math.min(
-          task.estimatedMinutes,
-          checkIn.availableMinutes,
-        ),
+        suggestedMinutes: checkIn.availableMinutes,
         task,
       });
     }
@@ -165,10 +130,9 @@ export function recommendDailyTask(
 
   return {
     assignment,
-    isPartial: task.estimatedMinutes > checkIn.availableMinutes,
     reasons: [],
     score: 0,
-    suggestedMinutes: Math.min(task.estimatedMinutes, checkIn.availableMinutes),
+    suggestedMinutes: checkIn.availableMinutes,
     task,
   };
 }

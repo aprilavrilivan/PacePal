@@ -15,16 +15,13 @@ function fixtureTasks() {
     id: `fixture-task-${index + 1}`,
     title,
     description: `完成“${title}”。`,
-    estimatedMinutes: 30 + index * 10,
     completionCriteria: `“${title}”已完成。`,
-    difficulty: index < 2 ? "low" : index < 6 ? "medium" : "high",
     dependencies: index === 0 ? [] : [`fixture-task-${index}`],
     status: "todo",
     actualMinutes: 0,
     activeSince: null,
     postponedUntil: null,
     phase: index < 2 ? "理解与定向" : index < 5 ? "资料与结构" : "产出与提交",
-    taskPriority: index < 6 ? "high" : "medium",
   }));
 }
 
@@ -68,7 +65,6 @@ async function mockPlanningApi(page: Page) {
         requirements: string;
         deliverable: string;
         deadline: string;
-        priority: "low" | "medium" | "high";
         subtasks: ReturnType<typeof fixtureTasks>;
         language?: "zh" | "en";
         planVersion?: number;
@@ -118,7 +114,6 @@ async function mockPlanningApi(page: Page) {
           requirements: assignment.requirements,
           deliverable: assignment.deliverable,
           deadline: assignment.deadline,
-          priority: assignment.priority,
           subtasks: assignment.subtasks.map((task) =>
             task.id === target?.id ? { ...task, status: "completed" } : task,
           ),
@@ -198,12 +193,6 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(page.getByRole("heading", { name: "确认任务计划" })).toHaveCount(
     0,
   );
-  const priority = page.getByLabel("媒介研究课程论文优先级");
-  await expect(priority).toHaveValue("medium");
-  await priority.selectOption("high");
-  await expect(priority).toHaveValue("high");
-  await priority.selectOption("medium");
-
   await page
     .getByLabel("给 AI 助手的消息")
     .fill("完成一篇 2500 字课程论文，分析一个媒介现象并使用至少五个学术来源。");
@@ -236,8 +225,8 @@ test("creates a project shell, generates its first breakdown in chat, and persis
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("计划用时")).toBeVisible();
-  await expect(page.getByLabel("精力")).toBeVisible();
+  await expect(page.getByLabel("专注时间")).toBeVisible();
+  await expect(page.getByLabel("精力")).toHaveCount(0);
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
     "倒计时 0小时30分0秒",
@@ -246,7 +235,12 @@ test("creates a project shell, generates its first breakdown in chat, and persis
     0,
   );
   await expect(page.getByText("小时", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("分钟", { exact: true })).toHaveCount(0);
+  await expect(
+    page
+      .getByLabel("专注时间")
+      .locator("xpath=..")
+      .getByText("分钟", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("秒", { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "延期" }),
@@ -284,10 +278,6 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(page.getByLabel("开始时间")).toHaveCount(0);
 
   await page.getByRole("button", { name: "手动调整今日计划" }).click();
-  await page
-    .getByLabel(/今日计划分钟/)
-    .first()
-    .fill("25");
   await page.getByRole("button", { name: "保存今日计划" }).click();
   await expect(
     page.getByRole("progressbar", { name: "今日任务进度" }),
@@ -297,13 +287,15 @@ test("creates a project shell, generates its first breakdown in chat, and persis
     page.getByRole("button", { name: "展开今日计划" }),
   ).toBeVisible();
 
-  await page.getByLabel("计划用时").selectOption("30");
+  await page.getByLabel("专注时间").fill("35");
+  await page.getByLabel("专注时间").blur();
+  await expect(page.getByLabel("专注时间")).toHaveValue("35");
   await page.getByRole("button", { name: "手动选择" }).click();
   await page.getByLabel("选择子任务").selectOption({ index: 1 });
   await page.getByRole("button", { exact: true, name: "开始" }).click();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
-    /倒计时 0小时29分5[89]秒/,
+    /倒计时 0小时34分5[89]秒/,
     { timeout: 3_000 },
   );
   const focusMode = page.getByTestId("focus-mode");
@@ -327,7 +319,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(
     focusMode.getByRole("button", { exact: true, name: "暂停" }),
   ).toBeVisible();
-  await expect(page.getByLabel("计划用时")).toHaveCount(0);
+  await expect(page.getByLabel("专注时间")).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "完成" }),
   ).toHaveCount(0);
@@ -340,9 +332,9 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(
     page.getByRole("button", { exact: true, name: "继续" }),
   ).toBeVisible();
-  await expect(page.getByLabel("计划用时")).toBeEnabled();
+  await expect(page.getByLabel("专注时间")).toBeEnabled();
   await page.getByRole("button", { exact: true, name: "继续" }).click();
-  await expect(page.getByLabel("计划用时")).toHaveCount(0);
+  await expect(page.getByLabel("专注时间")).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "暂停" }).click();
 
   await page.getByRole("button", { exact: true, name: "任务" }).click();
@@ -361,19 +353,8 @@ test("creates a project shell, generates its first breakdown in chat, and persis
       exact: true,
     }),
   ).toBeVisible();
-  const taskCardPriority = page.getByLabel("媒介研究课程论文优先级");
-  await expect(taskCardPriority).toBeVisible();
-  await expect(taskCardPriority).toHaveValue("medium");
-  const priorityBounds = await taskCardPriority.boundingBox();
-  const taskCardBounds = await taskCardPriority
-    .locator("xpath=ancestor::article")
-    .boundingBox();
-  expect(priorityBounds).not.toBeNull();
-  expect(taskCardBounds).not.toBeNull();
-  expect(priorityBounds!.y).toBeGreaterThanOrEqual(taskCardBounds!.y);
-  expect(priorityBounds!.y + priorityBounds!.height).toBeLessThanOrEqual(
-    taskCardBounds!.y + taskCardBounds!.height,
-  );
+  await expect(page.getByText(/总共已专注 \d+ 分钟/)).toBeVisible();
+  await expect(page.getByLabel(/优先级/)).toHaveCount(0);
   const assistantPanel = page.getByRole("complementary", {
     name: "AI 对话调整",
   });
@@ -546,8 +527,6 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
       completionCriteria: `${title}已完成`,
       dependencies,
       description: title,
-      difficulty: "medium",
-      estimatedMinutes: 30,
       id,
       postponedUntil: null,
       status: "todo",
@@ -556,21 +535,18 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
     const assignment = (
       id: string,
       title: string,
-      priority: "low" | "medium" | "high",
       tasks: ReturnType<typeof task>[],
       dates: string[],
     ) => ({
       chatMessages: [],
-      checkIn: { availableMinutes: 30, energy: "medium" },
+      checkIn: { availableMinutes: 30 },
       createdAt: now.toISOString(),
       deadline,
       deliverable: "",
       id,
-      priority,
       requirements: "",
       schedule: tasks.map((item, index) => ({
         date: dates[index]!,
-        durationMinutes: item.estimatedMinutes,
         id: `block-${item.id}`,
         locked: true,
         order: index,
@@ -597,8 +573,8 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
       "pacepal:app-state:v1",
       JSON.stringify({
         assignments: [
-          assignment("act", "ACT", "high", actTasks, [today, today]),
-          assignment("fin", "FIN", "medium", finTasks, [
+          assignment("act", "ACT", actTasks, [today, today]),
+          assignment("fin", "FIN", finTasks, [
             tomorrow,
             today,
             today,
@@ -715,16 +691,14 @@ test("grows busy calendar weeks, supports drag scheduling and ordering, and dist
         assignments: [
           {
             chatMessages: [],
-            checkIn: { availableMinutes: 30, energy: "medium" },
+            checkIn: { availableMinutes: 30 },
             createdAt: new Date().toISOString(),
             deadline: `${key}T18:00`,
             deliverable: "",
             id: "calendar-scroll-assignment",
-            priority: "medium",
             requirements: "",
             schedule: tasks.map((task, index) => ({
               date: key,
-              durationMinutes: 30,
               id: `calendar-block-${index + 1}`,
               locked: false,
               order: index,

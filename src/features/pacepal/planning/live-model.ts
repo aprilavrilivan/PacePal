@@ -74,14 +74,8 @@ function withoutTaskNoOps(
       (changes.title !== undefined && changes.title !== task.title) ||
       (changes.description !== undefined &&
         changes.description !== task.description) ||
-      (changes.estimatedMinutes !== undefined &&
-        changes.estimatedMinutes !== task.estimatedMinutes) ||
       (changes.completionCriteria !== undefined &&
         changes.completionCriteria !== task.completionCriteria) ||
-      (changes.difficulty !== undefined &&
-        changes.difficulty !== task.difficulty) ||
-      (changes.priority !== undefined &&
-        changes.priority !== task.taskPriority) ||
       (changes.phase !== undefined && changes.phase !== task.phase) ||
       (changes.dependencies !== undefined &&
         JSON.stringify(changes.dependencies) !==
@@ -175,8 +169,8 @@ function groupingMessage(
   titles: string[],
 ) {
   return language === "zh"
-    ? `已将 ${beforeCount} 个任务整理为 ${titles.length} 步：${titles.join("、")}。原有工作内容、状态和耗时均已保留，依赖关系由系统重新生成。`
-    : `I grouped the ${beforeCount} tasks into ${titles.length} steps: ${titles.join(", ")}. The original work, progress, and durations were preserved, and dependencies were rebuilt by the system.`;
+    ? `已将 ${beforeCount} 个任务整理为 ${titles.length} 步：${titles.join("、")}。原有工作内容和状态均已保留，依赖关系由系统重新生成。`
+    : `I grouped the ${beforeCount} tasks into ${titles.length} steps: ${titles.join(", ")}. The original work and progress were preserved, and dependencies were rebuilt by the system.`;
 }
 
 async function generateLiveTaskGrouping(
@@ -308,8 +302,8 @@ async function generateLiveTaskSplit(assignment: Assignment, message: string) {
       intent: "task_breakdown" as const,
       assistantMessage:
         language === "zh"
-          ? `已将“${source.title}”拆成 ${result.value.titles.length} 步：${result.value.titles.join("、")}。原任务的进度、总耗时和依赖均已保留。`
-          : `I split “${source.title}” into ${result.value.titles.length} steps: ${result.value.titles.join(", ")}. Its progress, total duration, and dependencies were preserved.`,
+          ? `已将“${source.title}”拆成 ${result.value.titles.length} 步：${result.value.titles.join("、")}。原任务的进度和依赖均已保留。`
+          : `I split “${source.title}” into ${result.value.titles.length} steps: ${result.value.titles.join(", ")}. Its progress and dependencies were preserved.`,
       confirmation: "not_required" as const,
       operations,
     },

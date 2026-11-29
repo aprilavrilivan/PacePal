@@ -4,7 +4,6 @@ import {
   assignmentInputSchema,
   assignmentSchema,
   planChangeSchema,
-  prioritySchema,
   subtaskSchema,
   subtaskStatusSchema,
 } from "@/features/pacepal/model";
@@ -15,15 +14,8 @@ export const draftTaskSchema = z.object({
   tempId: z.string().trim().min(1).max(80),
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().min(1).max(1200),
-  estimatedMinutes: z.number().int().min(5).max(600),
   completionCriteria: z.string().trim().min(1).max(600),
-  difficulty: z.enum(["low", "medium", "high"]),
-  priority: prioritySchema,
   dependencies: z.array(z.string().trim().min(1)).max(12),
-});
-
-const mergedTaskSchema = draftTaskSchema.extend({
-  estimatedMinutes: z.number().int().min(5).max(525600),
 });
 
 export const draftPhaseSchema = z.object({
@@ -45,10 +37,7 @@ const taskPatchSchema = z
   .object({
     title: z.string().trim().min(1).max(160).optional(),
     description: z.string().trim().min(1).max(1200).optional(),
-    estimatedMinutes: z.number().int().min(5).max(600).optional(),
     completionCriteria: z.string().trim().min(1).max(600).optional(),
-    difficulty: z.enum(["low", "medium", "high"]).optional(),
-    priority: prioritySchema.optional(),
     phase: z.string().trim().min(1).max(120).optional(),
     dependencies: z.array(z.string().trim().min(1)).max(12).optional(),
   })
@@ -94,7 +83,7 @@ export const planOperationSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("merge_tasks"),
     taskIds: z.array(z.string().trim().min(1)).min(2).max(50),
-    task: mergedTaskSchema.extend({ phase: z.string().trim().min(1).max(120) }),
+    task: draftTaskSchema.extend({ phase: z.string().trim().min(1).max(120) }),
   }),
   z.object({
     type: z.literal("reorder_tasks"),
@@ -158,7 +147,6 @@ export const planSnapshotSchema = z.object({
   requirements: z.string().trim().max(12000),
   deliverable: z.string().trim().max(1200),
   deadline: z.string().min(1),
-  priority: prioritySchema,
   subtasks: z.array(subtaskSchema).min(1),
   language: planningLanguageSchema,
   planVersion: z.number().int().positive(),

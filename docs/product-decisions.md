@@ -92,7 +92,7 @@ These decisions convert the product brief into an implementation boundary. Chang
 
 ## PD-014 — Deterministic execution recommendations
 
-**Decision:** The next task is selected from dependency-ready work using the user's current time and energy. Active and paused work is favored, tasks that fit the available window and energy are preferred, and an oversized task may be recommended as a partial work session.
+**Decision:** The next task is selected from dependency-ready work. Active and paused work is favored, while the user can switch projects or manually choose another eligible task.
 
 **Reason:** Execution guidance must react immediately, remain predictable, and continue working when the AI service is unavailable.
 

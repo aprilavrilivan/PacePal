@@ -17,7 +17,6 @@ const input = {
   requirements: "Compare two approaches using academic evidence.",
   deliverable: "3000-word paper",
   deadline: "2026-12-10T18:00",
-  priority: "high" as const,
 };
 
 function draftTask(
@@ -27,10 +26,7 @@ function draftTask(
     tempId: `task-${index}`,
     title: `Task ${index}`,
     description: `Complete task ${index}.`,
-    estimatedMinutes: 20 + index * 5,
     completionCriteria: `Task ${index} is complete.`,
-    difficulty: index < 3 ? "low" : index < 7 ? "medium" : "high",
-    priority: index < 5 ? "high" : "medium",
     dependencies: index === 1 ? [] : [`task-${index - 1}`],
   };
 }
@@ -69,7 +65,7 @@ function assignment(): Assignment {
     subtasks: plan.subtasks,
     schedule: [],
     scheduleVersion: 3,
-    checkIn: { availableMinutes: 30, energy: "medium" },
+    checkIn: { availableMinutes: 30 },
     scheduleNotice: "",
     chatMessages: [],
     language: plan.language,
@@ -79,7 +75,7 @@ function assignment(): Assignment {
 }
 
 describe("initial plan materialization", () => {
-  it("creates stable ids, phases, explicit priorities, and a valid dependency graph", () => {
+  it("creates stable ids, phases, and a valid dependency graph", () => {
     const first = materializeInitialPlan(input, initialDecision);
     const second = materializeInitialPlan(input, initialDecision);
 
@@ -87,9 +83,7 @@ describe("initial plan materialization", () => {
       second.subtasks.map((task) => task.id),
     );
     expect(first.subtasks).toHaveLength(8);
-    expect(
-      first.subtasks.every((task) => task.phase && task.taskPriority),
-    ).toBe(true);
+    expect(first.subtasks.every((task) => task.phase)).toBe(true);
     expect(() => validateSubtasks(first.subtasks)).not.toThrow();
     expect(first.planHistory[0]).toMatchObject({
       source: "initial",
@@ -113,30 +107,21 @@ describe("initial plan materialization", () => {
               tempId: "a",
               title: "A",
               description: "A task",
-              estimatedMinutes: 20,
               completionCriteria: "A is done",
-              difficulty: "low",
-              priority: "medium",
               dependencies: ["b"],
             },
             {
               tempId: "b",
               title: "B",
               description: "B task",
-              estimatedMinutes: 20,
               completionCriteria: "B is done",
-              difficulty: "low",
-              priority: "medium",
               dependencies: ["a"],
             },
             {
               tempId: "c",
               title: "C",
               description: "C task",
-              estimatedMinutes: 20,
               completionCriteria: "C is done",
-              difficulty: "low",
-              priority: "medium",
               dependencies: ["missing"],
             },
           ],
@@ -240,10 +225,7 @@ describe("atomic plan operations", () => {
               phase: target.phase ?? "Execution",
               title: "Scope the approach",
               description: "Decide the exact approach.",
-              estimatedMinutes: 15,
               completionCriteria: "The approach is selected.",
-              difficulty: "low",
-              priority: "high",
               dependencies: [...target.dependencies],
             },
             {
@@ -251,10 +233,7 @@ describe("atomic plan operations", () => {
               phase: target.phase ?? "Execution",
               title: "Document the approach",
               description: "Write down the selected approach.",
-              estimatedMinutes: 20,
               completionCriteria: "The approach is documented.",
-              difficulty: "medium",
-              priority: "high",
               dependencies: ["new-scope"],
             },
           ],
@@ -285,10 +264,6 @@ describe("atomic plan operations", () => {
     current.subtasks[0]!.status = "completed";
     current.subtasks[1]!.status = "in_progress";
     current.subtasks[1]!.activeSince = "2026-11-25T09:00:00.000Z";
-    const totalMinutes = current.subtasks.reduce(
-      (total, task) => total + task.estimatedMinutes,
-      0,
-    );
     const groups = [
       { title: "Task 1", sourceTaskIds: [current.subtasks[0]!.id] },
       {
@@ -322,12 +297,9 @@ describe("atomic plan operations", () => {
       activeSince: "2026-11-25T09:00:00.000Z",
       status: "in_progress",
     });
-    expect(
-      result.assignment.subtasks.reduce(
-        (total, task) => total + task.estimatedMinutes,
-        0,
-      ),
-    ).toBe(totalMinutes);
+    expect(result.assignment.subtasks.map((task) => task.title)).toEqual(
+      groups.map((group) => group.title),
+    );
     expect(() => validateSubtasks(result.assignment.subtasks)).not.toThrow();
     expect(operations.map((operation) => operation.type)).toEqual([
       "merge_tasks",
@@ -363,17 +335,13 @@ describe("atomic plan operations", () => {
     expect(current).toEqual(original);
   });
 
-  it("splits one task while preserving progress, duration, and dependencies", () => {
+  it("splits one task while preserving progress and dependencies", () => {
     const current = assignment();
     const source = current.subtasks[3]!;
     source.status = "in_progress";
     source.activeSince = "2026-11-25T09:00:00.000Z";
     source.actualMinutes = 12;
     const dependent = current.subtasks[4]!;
-    const totalMinutes = current.subtasks.reduce(
-      (total, task) => total + task.estimatedMinutes,
-      0,
-    );
     const operations = buildTaskSplitOperations(
       current,
       {
@@ -398,12 +366,11 @@ describe("atomic plan operations", () => {
       result.assignment.subtasks.find((task) => task.id === dependent.id)
         ?.dependencies,
     ).toContain(replacements[2]!.id);
-    expect(
-      result.assignment.subtasks.reduce(
-        (total, task) => total + task.estimatedMinutes,
-        0,
-      ),
-    ).toBe(totalMinutes);
+    expect(replacements.map((task) => task.title)).toEqual([
+      "Find sources",
+      "Extract evidence",
+      "Record citations",
+    ]);
     expect(() => validateSubtasks(result.assignment.subtasks)).not.toThrow();
   });
 });

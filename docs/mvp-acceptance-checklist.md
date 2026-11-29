@@ -14,7 +14,7 @@ This checklist is the release gate for the web MVP. A checked item must be demon
 - [ ] A user can create, view, edit, and delete an assignment.
 - [ ] Required fields and invalid deadlines show actionable validation messages.
 - [ ] A user can add, edit, reorder, and delete subtasks.
-- [ ] Each subtask can store duration, completion criteria, difficulty, dependencies, and status.
+- [ ] Each subtask can store completion criteria, dependencies, status, and focused minutes.
 - [ ] Overall progress is calculated from stored task state rather than a hard-coded value.
 
 ## 3. AI-assisted planning
@@ -23,7 +23,7 @@ This checklist is the release gate for the web MVP. A checked item must be demon
 - [ ] Missing critical information results in focused clarification rather than an arbitrary plan.
 - [ ] Generated output is schema-validated before use.
 - [ ] A user can modify the proposed plan before approval.
-- [ ] A difficult subtask can be decomposed further.
+- [ ] A subtask can be decomposed further.
 - [ ] AI output does not become the active plan without explicit approval.
 - [ ] AI failure preserves existing user input and provides retry/manual options.
 - [ ] Mock mode completes the planning flow without an AI credential.
@@ -38,16 +38,15 @@ This checklist is the release gate for the web MVP. A checked item must be demon
 
 ## 5. Next-step recommendation
 
-- [ ] A user can report available time and current energy.
+- [ ] A user can choose a focus duration in five-minute increments.
 - [ ] A task with an incomplete required dependency is not recommended.
-- [ ] The recommendation fits the user's reported time or clearly proposes partial progress.
 - [ ] The recommendation shows a concise reason and completion criterion.
 - [ ] A user can start, replace, postpone, or request help with the recommendation.
 
 ## 6. Execution and progress
 
 - [ ] A user can start, pause, resume, complete, postpone, or block a subtask.
-- [ ] Planned and actual time are stored separately.
+- [ ] Focused minutes accumulate from completed focus sessions.
 - [ ] Completing a task updates assignment progress and future eligibility.
 - [ ] The "I'm stuck" flow can produce a smaller action or further decomposition.
 - [ ] Refreshing the page does not lose session or progress records.
@@ -99,7 +98,7 @@ The release candidate must demonstrate this uninterrupted scenario:
 3. Generate and edit an AI breakdown.
 4. Approve the breakdown.
 5. Review the automatically generated calendar and drag one subtask to a new date.
-6. Check in with limited time and energy.
+6. Choose a focus duration.
 7. Start and complete the recommended task.
 8. Postpone a later task.
 9. Review the automatically revised schedule.

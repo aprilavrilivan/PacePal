@@ -12,7 +12,7 @@ The companion pet is a gentle interaction layer across that loop. PacePal is a p
 
 **Stage 8 complete: collaborative planning workspace**
 
-The deployed app supports assignment creation, AI-powered task decomposition, conversational plan refinement, validated editable plans, time-and-energy check-ins, context-aware next-step recommendations, execution tracking, deadline-risk warnings, dynamic rescheduling, passwordless email sign-in, and user-isolated cloud persistence.
+The deployed app supports assignment creation, AI-powered task decomposition, conversational plan refinement, validated editable plans, user-selected focus sessions, context-aware next-step recommendations, focus tracking, deadline-risk warnings, dynamic rescheduling, passwordless email sign-in, and user-isolated cloud persistence.
 
 Live site: [pace-pal-eta.vercel.app](https://pace-pal-eta.vercel.app)
 
@@ -21,7 +21,7 @@ Live site: [pace-pal-eta.vercel.app](https://pace-pal-eta.vercel.app)
 1. Create one active assignment.
 2. Review and edit the generated task breakdown.
 3. Review the automatically placed daily tasks.
-4. Report the time and energy available right now.
+4. Choose a focus duration in five-minute increments.
 5. Start, pause, complete, postpone, or unblock the recommended task.
 6. Drag subtasks to different calendar dates when needed.
 7. Ask the AI assistant to split, reorder, or refine the plan.

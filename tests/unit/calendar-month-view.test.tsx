@@ -11,8 +11,6 @@ function assignment(): Assignment {
     completionCriteria: `完成任务 ${index + 1}`,
     dependencies: [],
     description: `任务 ${index + 1}`,
-    difficulty: "medium" as const,
-    estimatedMinutes: 30,
     id: `task-${index + 1}`,
     postponedUntil: null,
     status: "todo" as const,
@@ -21,16 +19,14 @@ function assignment(): Assignment {
 
   return {
     chatMessages: [],
-    checkIn: { availableMinutes: 30, energy: "medium" },
+    checkIn: { availableMinutes: 30 },
     createdAt: "2026-11-01T00:00:00.000Z",
     deadline: "2026-12-15T18:00",
     deliverable: "",
     id: "assignment-1",
-    priority: "medium",
     requirements: "",
     schedule: subtasks.map((task, index) => ({
       date: index < 3 ? "2026-11-27" : `2026-11-${25 + index}`,
-      durationMinutes: 30,
       id: `block-${index + 1}`,
       locked: false,
       order: index,
