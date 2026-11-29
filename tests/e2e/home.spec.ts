@@ -225,7 +225,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("专注时间")).toBeVisible();
+  await expect(page.getByLabel("本轮专注时间")).toBeVisible();
   await expect(page.getByLabel("精力")).toHaveCount(0);
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
@@ -237,7 +237,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(page.getByText("小时", { exact: true })).toHaveCount(0);
   await expect(
     page
-      .getByLabel("专注时间")
+      .getByLabel("本轮专注时间")
       .locator("xpath=..")
       .getByText("分钟", { exact: true }),
   ).toBeVisible();
@@ -287,9 +287,9 @@ test("creates a project shell, generates its first breakdown in chat, and persis
     page.getByRole("button", { name: "展开今日计划" }),
   ).toBeVisible();
 
-  await page.getByLabel("专注时间").fill("35");
-  await page.getByLabel("专注时间").blur();
-  await expect(page.getByLabel("专注时间")).toHaveValue("35");
+  await page.getByLabel("本轮专注时间").fill("35");
+  await page.getByLabel("本轮专注时间").blur();
+  await expect(page.getByLabel("本轮专注时间")).toHaveValue("35");
   await page.getByRole("button", { name: "手动选择" }).click();
   await page.getByLabel("选择子任务").selectOption({ index: 1 });
   await page.getByRole("button", { exact: true, name: "开始" }).click();
@@ -319,7 +319,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(
     focusMode.getByRole("button", { exact: true, name: "暂停" }),
   ).toBeVisible();
-  await expect(page.getByLabel("专注时间")).toHaveCount(0);
+  await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "完成" }),
   ).toHaveCount(0);
@@ -332,9 +332,9 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(
     page.getByRole("button", { exact: true, name: "继续" }),
   ).toBeVisible();
-  await expect(page.getByLabel("专注时间")).toBeEnabled();
+  await expect(page.getByLabel("本轮专注时间")).toBeEnabled();
   await page.getByRole("button", { exact: true, name: "继续" }).click();
-  await expect(page.getByLabel("专注时间")).toHaveCount(0);
+  await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "暂停" }).click();
 
   await page.getByRole("button", { exact: true, name: "任务" }).click();

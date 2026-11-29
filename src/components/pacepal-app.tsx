@@ -120,14 +120,6 @@ function formatCompactDate(value: string) {
   return `${date.getMonth() + 1}.${date.getDate()}`;
 }
 
-function formatScheduleDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "short",
-    day: "numeric",
-    weekday: "short",
-  }).format(new Date(`${value}T12:00:00`));
-}
-
 function deadlineRemainingPercent(assignment: Assignment) {
   const created = new Date(assignment.createdAt).getTime();
   const deadline = new Date(assignment.deadline).getTime();
@@ -2020,12 +2012,6 @@ export function PacePalApp() {
     recommendation?.assignment ??
     focusAssignment ??
     assignment;
-  const recommendedBlock = recommendedTask
-    ? (recommendedAssignment.schedule.find(
-        (block) =>
-          block.subtaskId === recommendedTask.id && block.date === todayKey,
-      ) ?? null)
-    : null;
   const totalFocusedMinutes = assignment.subtasks.reduce(
     (total, task) => total + task.actualMinutes,
     0,
@@ -2201,7 +2187,7 @@ export function PacePalApp() {
               ) : (
                 <>
                   {recommendedTask ? (
-                    <div className="grid min-h-[34rem] gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(32rem,1.18fr)] lg:items-stretch">
+                    <div className="grid min-h-[42rem] gap-4 lg:min-h-[43.25rem] lg:grid-cols-[minmax(0,0.82fr)_minmax(32rem,1.18fr)] lg:items-stretch">
                       <div className="focus-panel hover-lift flex h-full flex-col rounded-[1.75rem] p-7 sm:p-9 lg:p-10">
                         {focusAssignmentSelector}
                         <div className="flex flex-1 flex-col justify-center py-8">
@@ -2211,11 +2197,55 @@ export function PacePalApp() {
                           <p className="mt-5 text-base font-semibold text-slate-500">
                             已专注 {recommendedTask.actualMinutes} 分钟
                           </p>
-                          {recommendedBlock ? (
-                            <p className="mt-6 text-sm font-semibold text-slate-500">
-                              {formatScheduleDate(recommendedBlock.date)}
-                            </p>
-                          ) : null}
+                          <div className="mt-6 max-w-xs">
+                            <FormField
+                              htmlFor="check-in-time"
+                              label="本轮专注时间"
+                            >
+                              <div className="mt-3 flex items-center gap-3">
+                                <input
+                                  className={`${fieldClassName} mt-0`}
+                                  defaultValue={
+                                    focusAssignment?.checkIn.availableMinutes ??
+                                    assignment.checkIn.availableMinutes
+                                  }
+                                  id="check-in-time"
+                                  key={focusAssignment?.id ?? assignment.id}
+                                  max={1440}
+                                  min={5}
+                                  onBlur={(event) => {
+                                    const parsed = Number(event.target.value);
+                                    const normalized = clamp(
+                                      Math.round(
+                                        (Number.isFinite(parsed)
+                                          ? parsed
+                                          : 30) / 5,
+                                      ) * 5,
+                                      5,
+                                      1440,
+                                    );
+                                    event.target.value = String(normalized);
+                                    updateFocusBudget(normalized);
+                                  }}
+                                  onChange={(event) => {
+                                    const parsed = Number(event.target.value);
+                                    if (
+                                      parsed >= 5 &&
+                                      parsed <= 1440 &&
+                                      parsed % 5 === 0
+                                    ) {
+                                      updateFocusBudget(parsed);
+                                    }
+                                  }}
+                                  step={5}
+                                  type="number"
+                                />
+                                <span className="shrink-0 font-semibold text-slate-500">
+                                  分钟
+                                </span>
+                              </div>
+                            </FormField>
+                          </div>
                         </div>
 
                         <div className="mt-10 flex flex-wrap gap-3">
@@ -2334,51 +2364,6 @@ export function PacePalApp() {
                         ))}
                     </div>
                   )}
-
-                  <div className="focus-panel hover-lift mt-4 rounded-[1.5rem] px-6 py-6 sm:px-8 lg:px-10">
-                    <FormField htmlFor="check-in-time" label="专注时间">
-                      <div className="mt-3 flex items-center gap-3">
-                        <input
-                          className={`${fieldClassName} mt-0`}
-                          defaultValue={
-                            focusAssignment?.checkIn.availableMinutes ??
-                            assignment.checkIn.availableMinutes
-                          }
-                          id="check-in-time"
-                          key={focusAssignment?.id ?? assignment.id}
-                          max={1440}
-                          min={5}
-                          onBlur={(event) => {
-                            const parsed = Number(event.target.value);
-                            const normalized = clamp(
-                              Math.round(
-                                (Number.isFinite(parsed) ? parsed : 30) / 5,
-                              ) * 5,
-                              5,
-                              1440,
-                            );
-                            event.target.value = String(normalized);
-                            updateFocusBudget(normalized);
-                          }}
-                          onChange={(event) => {
-                            const parsed = Number(event.target.value);
-                            if (
-                              parsed >= 5 &&
-                              parsed <= 1440 &&
-                              parsed % 5 === 0
-                            ) {
-                              updateFocusBudget(parsed);
-                            }
-                          }}
-                          step={5}
-                          type="number"
-                        />
-                        <span className="shrink-0 font-semibold text-slate-500">
-                          分钟
-                        </span>
-                      </div>
-                    </FormField>
-                  </div>
                 </>
               )}
             </section>
