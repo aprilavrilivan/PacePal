@@ -330,19 +330,16 @@ export function CalendarMonthView({
   }
 
   return (
-    <section
-      aria-label={`${monthTitle}日历`}
-      className="luxury-surface relative mt-7 overflow-visible rounded-[1.75rem]"
-    >
-      <p className="absolute top-0 left-5 z-10 -translate-y-1/2 rounded-[1.15rem] border border-white/12 bg-[linear-gradient(135deg,#292c58,#171a35)] px-5 py-2.5 text-sm font-semibold text-indigo-100 shadow-[0_12px_30px_rgba(15,18,43,0.3),inset_0_1px_0_rgba(255,255,255,0.12)] sm:left-6">
+    <section aria-label={`${monthTitle}日历`} className="relative pt-8">
+      <p className="absolute top-0 left-0 z-10 flex min-h-16 w-[min(36rem,calc(100%-2rem))] items-center rounded-t-[1.75rem] rounded-br-[3rem] border border-b-0 border-white/10 bg-[linear-gradient(135deg,#292c58,#171a35)] px-6 pr-12 text-sm font-semibold text-indigo-50 shadow-[0_-8px_28px_rgba(15,18,43,0.1),inset_0_1px_0_rgba(255,255,255,0.12)] sm:text-base">
         拖动任务块以灵活调整任务安排
       </p>
-      <div className="flex min-h-24 items-center justify-end rounded-t-[1.75rem] border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 py-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
-        <div className="flex flex-col items-center gap-1.5">
-          <h2 className="text-sm font-semibold tracking-[0.02em] text-indigo-100/90">
+      <div className="luxury-surface overflow-hidden rounded-[1.75rem]">
+        <div className="flex min-h-28 flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 pt-10 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
+          <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
             {monthTitle}
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <button
               aria-label="上个月"
               className="flex size-9 items-center justify-center rounded-full border border-white/10 bg-white/10 text-lg font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
@@ -372,188 +369,166 @@ export function CalendarMonthView({
             </button>
           </div>
         </div>
-      </div>
 
-      <div className="overflow-x-auto rounded-b-[1.75rem]">
-        <div className="min-w-[800px]">
-          <div className="grid grid-cols-7 border-b border-white/70 bg-gradient-to-r from-indigo-50/90 via-white/85 to-violet-50/90 shadow-[inset_0_-1px_0_rgba(99,102,241,0.06)]">
-            {weekdayLabels.map((label, index) => (
-              <div
-                className={`px-3 py-2.5 text-center text-sm font-semibold ${
-                  index > 4 ? "text-slate-400" : "text-slate-600"
-                }`}
-                key={label}
-              >
-                {label}
-              </div>
-            ))}
-          </div>
-
-          <div className="divide-y divide-slate-200/80">
-            {weeks.map((week) => {
-              return (
+        <div className="overflow-x-auto">
+          <div className="min-w-[800px]">
+            <div className="grid grid-cols-7 border-b border-white/70 bg-gradient-to-r from-indigo-50/90 via-white/85 to-violet-50/90 shadow-[inset_0_-1px_0_rgba(99,102,241,0.06)]">
+              {weekdayLabels.map((label, index) => (
                 <div
-                  className="relative grid grid-cols-7 gap-px bg-indigo-100/70"
-                  key={dateKey(week[0]!)}
+                  className={`px-3 py-2.5 text-center text-sm font-semibold ${
+                    index > 4 ? "text-slate-400" : "text-slate-600"
+                  }`}
+                  key={label}
                 >
-                  {week.map((date) => {
-                    const key = dateKey(date);
-                    const entries = entriesByDate.get(key) ?? [];
-                    const draggedKey = dragging
-                      ? `${dragging.assignmentId}::${dragging.subtaskId}`
-                      : null;
-                    const visibleEntryCount = entries.filter(
-                      (entry) => entryKey(entry) !== draggedKey,
-                    ).length;
-                    const previewIndex =
-                      dropPreview?.date === key ? dropPreview.index : null;
-                    let visibleIndex = 0;
-                    const isCurrentMonth =
-                      date.getMonth() === visibleMonth.getMonth() &&
-                      date.getFullYear() === visibleMonth.getFullYear();
-                    const isToday = key === todayKey;
-                    const isWeekend =
-                      date.getDay() === 0 || date.getDay() === 6;
+                  {label}
+                </div>
+              ))}
+            </div>
 
-                    return (
-                      <div
-                        className={`min-h-[10rem] min-w-0 p-2.5 transition ${
-                          isWeekend
-                            ? "bg-slate-100/90"
-                            : "bg-white/90 backdrop-blur-sm"
-                        } ${previewIndex !== null ? "ring-2 ring-violet-500 ring-inset" : ""}`}
-                        data-date={key}
-                        key={key}
-                        onDragLeave={(event) => {
-                          if (
-                            !event.currentTarget.contains(
-                              event.relatedTarget as Node | null,
-                            )
-                          ) {
-                            setDropPreview((current) =>
-                              current?.date === key ? null : current,
-                            );
-                          }
-                        }}
-                        onDragOver={(event) => {
-                          if (!dragging) return;
-                          event.preventDefault();
-                          event.dataTransfer.dropEffect = "move";
-                          previewDrop(
-                            key,
-                            insertionIndexAt(
-                              key,
-                              event.clientY,
-                              event.dataTransfer.getData("text/plain") ||
-                                undefined,
-                            ),
-                          );
-                        }}
-                        onDrop={(event) =>
-                          dropOnDate(
-                            event,
-                            key,
-                            previewIndex ?? visibleEntryCount,
-                          )
-                        }
-                      >
-                        <div className="mb-2 flex justify-end">
-                          <time
-                            className={`flex size-7 items-center justify-center rounded-full text-sm font-semibold ${
-                              isToday
-                                ? "bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-[0_6px_16px_rgba(79,70,229,0.35)]"
-                                : !isCurrentMonth || isWeekend
-                                  ? "text-slate-400"
-                                  : "text-slate-700"
-                            }`}
-                            dateTime={key}
-                          >
-                            {date.getDate()}
-                          </time>
-                        </div>
+            <div className="divide-y divide-slate-200/80">
+              {weeks.map((week) => {
+                return (
+                  <div
+                    className="relative grid grid-cols-7 gap-px bg-indigo-100/70"
+                    key={dateKey(week[0]!)}
+                  >
+                    {week.map((date) => {
+                      const key = dateKey(date);
+                      const entries = entriesByDate.get(key) ?? [];
+                      const draggedKey = dragging
+                        ? `${dragging.assignmentId}::${dragging.subtaskId}`
+                        : null;
+                      const visibleEntryCount = entries.filter(
+                        (entry) => entryKey(entry) !== draggedKey,
+                      ).length;
+                      const previewIndex =
+                        dropPreview?.date === key ? dropPreview.index : null;
+                      let visibleIndex = 0;
+                      const isCurrentMonth =
+                        date.getMonth() === visibleMonth.getMonth() &&
+                        date.getFullYear() === visibleMonth.getFullYear();
+                      const isToday = key === todayKey;
+                      const isWeekend =
+                        date.getDay() === 0 || date.getDay() === 6;
 
+                      return (
                         <div
-                          aria-label={
-                            entries.length > 0
-                              ? `${date.getMonth() + 1}月${date.getDate()}日计划，共${entries.length}项`
-                              : undefined
+                          className={`min-h-[10rem] min-w-0 p-2.5 transition ${
+                            isWeekend
+                              ? "bg-slate-100/90"
+                              : "bg-white/90 backdrop-blur-sm"
+                          } ${previewIndex !== null ? "ring-2 ring-violet-500 ring-inset" : ""}`}
+                          data-date={key}
+                          key={key}
+                          onDragLeave={(event) => {
+                            if (
+                              !event.currentTarget.contains(
+                                event.relatedTarget as Node | null,
+                              )
+                            ) {
+                              setDropPreview((current) =>
+                                current?.date === key ? null : current,
+                              );
+                            }
+                          }}
+                          onDragOver={(event) => {
+                            if (!dragging) return;
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = "move";
+                            previewDrop(
+                              key,
+                              insertionIndexAt(
+                                key,
+                                event.clientY,
+                                event.dataTransfer.getData("text/plain") ||
+                                  undefined,
+                              ),
+                            );
+                          }}
+                          onDrop={(event) =>
+                            dropOnDate(
+                              event,
+                              key,
+                              previewIndex ?? visibleEntryCount,
+                            )
                           }
-                          className="relative flex flex-col gap-1.5"
-                          data-calendar-events={key}
                         >
-                          {entries.map((entry) => {
-                            const colors = entry.colors;
-                            const completed = entry.status === "completed";
-                            const currentKey = entryKey(entry);
-                            const isDragged = currentKey === draggedKey;
-                            const currentVisibleIndex = visibleIndex;
-                            if (!isDragged) visibleIndex += 1;
-                            return (
-                              <div
-                                className={
-                                  isDragged
-                                    ? "pointer-events-none absolute h-0 w-0 overflow-hidden"
-                                    : "contents"
-                                }
-                                key={`${entry.assignmentId}-${entry.block.id}`}
-                              >
-                                {!isDragged &&
-                                previewIndex === currentVisibleIndex ? (
-                                  <DropSlot
-                                    colors={draggedColors ?? colors}
-                                    date={key}
-                                    onDrop={(event) => {
-                                      event.stopPropagation();
-                                      dropOnDate(
-                                        event,
-                                        key,
-                                        currentVisibleIndex,
-                                      );
+                          <div className="mb-2 flex justify-end">
+                            <time
+                              className={`flex size-7 items-center justify-center rounded-full text-sm font-semibold ${
+                                isToday
+                                  ? "bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-[0_6px_16px_rgba(79,70,229,0.35)]"
+                                  : !isCurrentMonth || isWeekend
+                                    ? "text-slate-400"
+                                    : "text-slate-700"
+                              }`}
+                              dateTime={key}
+                            >
+                              {date.getDate()}
+                            </time>
+                          </div>
+
+                          <div
+                            aria-label={
+                              entries.length > 0
+                                ? `${date.getMonth() + 1}月${date.getDate()}日计划，共${entries.length}项`
+                                : undefined
+                            }
+                            className="relative flex flex-col gap-1.5"
+                            data-calendar-events={key}
+                          >
+                            {entries.map((entry) => {
+                              const colors = entry.colors;
+                              const completed = entry.status === "completed";
+                              const currentKey = entryKey(entry);
+                              const isDragged = currentKey === draggedKey;
+                              const currentVisibleIndex = visibleIndex;
+                              if (!isDragged) visibleIndex += 1;
+                              return (
+                                <div
+                                  className={
+                                    isDragged
+                                      ? "pointer-events-none absolute h-0 w-0 overflow-hidden"
+                                      : "contents"
+                                  }
+                                  key={`${entry.assignmentId}-${entry.block.id}`}
+                                >
+                                  {!isDragged &&
+                                  previewIndex === currentVisibleIndex ? (
+                                    <DropSlot
+                                      colors={draggedColors ?? colors}
+                                      date={key}
+                                      onDrop={(event) => {
+                                        event.stopPropagation();
+                                        dropOnDate(
+                                          event,
+                                          key,
+                                          currentVisibleIndex,
+                                        );
+                                      }}
+                                    />
+                                  ) : null}
+                                  <button
+                                    aria-hidden={isDragged || undefined}
+                                    aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务`}
+                                    className={`block max-h-20 w-full cursor-grab overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-[transform,box-shadow,filter,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none active:cursor-grabbing ${
+                                      completed ? "opacity-55" : ""
+                                    } ${isDragged ? "pointer-events-none absolute h-0 w-0 border-0 p-0 opacity-0" : ""}`}
+                                    draggable={!completed}
+                                    onClick={() =>
+                                      onSelectAssignment(entry.assignmentId)
+                                    }
+                                    onDragEnd={() => {
+                                      setDragging(null);
+                                      setDropPreview(null);
                                     }}
-                                  />
-                                ) : null}
-                                <button
-                                  aria-hidden={isDragged || undefined}
-                                  aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务`}
-                                  className={`block max-h-20 w-full cursor-grab overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-[transform,box-shadow,filter,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none active:cursor-grabbing ${
-                                    completed ? "opacity-55" : ""
-                                  } ${isDragged ? "pointer-events-none absolute h-0 w-0 border-0 p-0 opacity-0" : ""}`}
-                                  draggable={!completed}
-                                  onClick={() =>
-                                    onSelectAssignment(entry.assignmentId)
-                                  }
-                                  onDragEnd={() => {
-                                    setDragging(null);
-                                    setDropPreview(null);
-                                  }}
-                                  onDragOver={(event) => {
-                                    if (!dragging || isDragged) return;
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    event.dataTransfer.dropEffect = "move";
-                                    previewDrop(
-                                      key,
-                                      insertionIndexAround(
+                                    onDragOver={(event) => {
+                                      if (!dragging || isDragged) return;
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      event.dataTransfer.dropEffect = "move";
+                                      previewDrop(
                                         key,
-                                        currentKey,
-                                        event.currentTarget,
-                                        event.clientY,
-                                        event.dataTransfer.getData(
-                                          "text/plain",
-                                        ) || undefined,
-                                      ),
-                                    );
-                                  }}
-                                  onDragStart={(event) =>
-                                    startDragging(event, entry)
-                                  }
-                                  onDrop={(event) => {
-                                    if (!dragging || isDragged) return;
-                                    event.stopPropagation();
-                                    dropOnDate(
-                                      event,
-                                      key,
-                                      previewIndex ??
                                         insertionIndexAround(
                                           key,
                                           currentKey,
@@ -563,74 +538,99 @@ export function CalendarMonthView({
                                             "text/plain",
                                           ) || undefined,
                                         ),
-                                    );
-                                  }}
-                                  ref={(element) => {
-                                    if (element) {
-                                      cardRefs.current.set(currentKey, element);
-                                    } else {
-                                      cardRefs.current.delete(currentKey);
+                                      );
+                                    }}
+                                    onDragStart={(event) =>
+                                      startDragging(event, entry)
                                     }
-                                  }}
-                                  style={{
-                                    backgroundColor: colors.background,
-                                    borderColor: colors.border,
-                                    color: colors.text,
-                                  }}
-                                  tabIndex={isDragged ? -1 : undefined}
-                                  title={`第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle}；拖动可改期或调整顺序`}
-                                  type="button"
-                                >
-                                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
-                                    <span
-                                      aria-hidden="true"
-                                      className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-bold text-white shadow-sm"
-                                      data-subtask-index={entry.subtaskIndex}
-                                      style={{ backgroundColor: colors.dot }}
-                                    >
-                                      {entry.subtaskIndex}
+                                    onDrop={(event) => {
+                                      if (!dragging || isDragged) return;
+                                      event.stopPropagation();
+                                      dropOnDate(
+                                        event,
+                                        key,
+                                        previewIndex ??
+                                          insertionIndexAround(
+                                            key,
+                                            currentKey,
+                                            event.currentTarget,
+                                            event.clientY,
+                                            event.dataTransfer.getData(
+                                              "text/plain",
+                                            ) || undefined,
+                                          ),
+                                      );
+                                    }}
+                                    ref={(element) => {
+                                      if (element) {
+                                        cardRefs.current.set(
+                                          currentKey,
+                                          element,
+                                        );
+                                      } else {
+                                        cardRefs.current.delete(currentKey);
+                                      }
+                                    }}
+                                    style={{
+                                      backgroundColor: colors.background,
+                                      borderColor: colors.border,
+                                      color: colors.text,
+                                    }}
+                                    tabIndex={isDragged ? -1 : undefined}
+                                    title={`第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle}；拖动可改期或调整顺序`}
+                                    type="button"
+                                  >
+                                    <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
+                                      <span
+                                        aria-hidden="true"
+                                        className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-bold text-white shadow-sm"
+                                        data-subtask-index={entry.subtaskIndex}
+                                        style={{ backgroundColor: colors.dot }}
+                                      >
+                                        {entry.subtaskIndex}
+                                      </span>
+                                      <span
+                                        className={`truncate ${
+                                          completed ? "line-through" : ""
+                                        }`}
+                                      >
+                                        {entry.subtaskTitle}
+                                      </span>
                                     </span>
-                                    <span
-                                      className={`truncate ${
-                                        completed ? "line-through" : ""
-                                      }`}
-                                    >
-                                      {entry.subtaskTitle}
+                                    <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-medium opacity-75">
+                                      <span
+                                        aria-hidden="true"
+                                        className="size-1.5 shrink-0 rounded-full"
+                                        data-project-color-dot="true"
+                                        style={{ backgroundColor: colors.dot }}
+                                      />
+                                      <span className="truncate">
+                                        {entry.assignmentTitle}
+                                      </span>
                                     </span>
-                                  </span>
-                                  <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-medium opacity-75">
-                                    <span
-                                      aria-hidden="true"
-                                      className="size-1.5 shrink-0 rounded-full"
-                                      data-project-color-dot="true"
-                                      style={{ backgroundColor: colors.dot }}
-                                    />
-                                    <span className="truncate">
-                                      {entry.assignmentTitle}
-                                    </span>
-                                  </span>
-                                </button>
-                              </div>
-                            );
-                          })}
-                          {previewIndex !== null &&
-                          previewIndex >= visibleEntryCount ? (
-                            <DropSlot
-                              colors={draggedColors ?? undefined}
-                              date={key}
-                              onDrop={(event) => {
-                                event.stopPropagation();
-                                dropOnDate(event, key, visibleEntryCount);
-                              }}
-                            />
-                          ) : null}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                            {previewIndex !== null &&
+                            previewIndex >= visibleEntryCount ? (
+                              <DropSlot
+                                colors={draggedColors ?? undefined}
+                                date={key}
+                                onDrop={(event) => {
+                                  event.stopPropagation();
+                                  dropOnDate(event, key, visibleEntryCount);
+                                }}
+                              />
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
