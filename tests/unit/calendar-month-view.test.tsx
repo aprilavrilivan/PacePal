@@ -64,11 +64,13 @@ describe("calendar month view", () => {
     );
 
     for (let index = 1; index <= 5; index += 1) {
+      const task = screen.getByRole("button", {
+        name: new RegExp(`任务 ${index}.*第${index}个子任务`),
+      });
+      expect(task).toBeInTheDocument();
       expect(
-        screen.getByRole("button", {
-          name: new RegExp(`任务 ${index}`),
-        }),
-      ).toBeInTheDocument();
+        task.querySelector(`[data-subtask-index="${index}"]`),
+      ).toHaveTextContent(String(index));
     }
     expect(screen.queryByText(/还有 \d+ 项/)).not.toBeInTheDocument();
 
@@ -188,5 +190,35 @@ describe("calendar month view", () => {
       name: /任务 1，属于第二项目/,
     }).style.backgroundColor;
     expect(firstColor).not.toBe(secondColor);
+  });
+
+  it("colors each stable subtask number with its project color", () => {
+    const item = assignment();
+    item.schedule = [item.schedule[2], item.schedule[0], item.schedule[1]];
+    const { container } = render(
+      <CalendarMonthView
+        assignments={[item]}
+        onMoveSubtask={vi.fn()}
+        onSelectAssignment={vi.fn()}
+      />,
+    );
+
+    const thirdTask = screen.getByRole("button", {
+      name: /任务 3，属于测试项目，第3个子任务/,
+    });
+    const badge = thirdTask.querySelector<HTMLElement>(
+      '[data-subtask-index="3"]',
+    );
+    const projectDot = thirdTask.querySelector<HTMLElement>(
+      '[data-project-color-dot="true"]',
+    );
+
+    expect(badge).toHaveTextContent("3");
+    expect(badge?.style.backgroundColor).toBe(
+      projectDot?.style.backgroundColor,
+    );
+    expect(container.querySelectorAll('[data-subtask-index="3"]')).toHaveLength(
+      1,
+    );
   });
 });

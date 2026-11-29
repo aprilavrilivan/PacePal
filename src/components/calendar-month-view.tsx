@@ -13,6 +13,7 @@ type CalendarEntry = {
   block: Assignment["schedule"][number];
   colors: ReturnType<typeof assignmentColors>;
   status: Assignment["subtasks"][number]["status"];
+  subtaskIndex: number;
   subtaskTitle: string;
 };
 
@@ -112,13 +113,17 @@ export function CalendarMonthView({
 
     for (const [assignmentIndex, assignment] of assignments.entries()) {
       const subtasks = new Map(
-        assignment.subtasks.map((subtask) => [subtask.id, subtask]),
+        assignment.subtasks.map((subtask, subtaskIndex) => [
+          subtask.id,
+          { subtask, subtaskIndex },
+        ]),
       );
       const colors = assignmentColors(assignmentIndex);
 
       for (const block of assignment.schedule) {
-        const subtask = subtasks.get(block.subtaskId);
-        if (!subtask) continue;
+        const matchedSubtask = subtasks.get(block.subtaskId);
+        if (!matchedSubtask) continue;
+        const { subtask, subtaskIndex } = matchedSubtask;
         const dateEntries = grouped.get(block.date) ?? [];
         dateEntries.push({
           assignmentId: assignment.id,
@@ -126,6 +131,7 @@ export function CalendarMonthView({
           block,
           colors,
           status: subtask.status,
+          subtaskIndex: subtaskIndex + 1,
           subtaskTitle: subtask.title,
         });
         grouped.set(block.date, dateEntries);
@@ -436,7 +442,7 @@ export function CalendarMonthView({
                                 ) : null}
                                 <button
                                   aria-hidden={isDragged || undefined}
-                                  aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}`}
+                                  aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务`}
                                   className={`block max-h-20 w-full cursor-grab overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none active:cursor-grabbing ${
                                     completed ? "opacity-55" : ""
                                   } ${isDragged ? "pointer-events-none max-h-0 border-0 py-0 opacity-0" : ""}`}
@@ -483,20 +489,31 @@ export function CalendarMonthView({
                                     color: colors.text,
                                   }}
                                   tabIndex={isDragged ? -1 : undefined}
-                                  title={`${entry.subtaskTitle} · ${entry.assignmentTitle} · ${entry.block.durationMinutes} 分钟；拖动可改期或调整顺序`}
+                                  title={`第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle} · ${entry.block.durationMinutes} 分钟；拖动可改期或调整顺序`}
                                   type="button"
                                 >
-                                  <span
-                                    className={`block truncate text-xs font-semibold ${
-                                      completed ? "line-through" : ""
-                                    }`}
-                                  >
-                                    {entry.subtaskTitle}
+                                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
+                                    <span
+                                      aria-hidden="true"
+                                      className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-bold text-white shadow-sm"
+                                      data-subtask-index={entry.subtaskIndex}
+                                      style={{ backgroundColor: colors.dot }}
+                                    >
+                                      {entry.subtaskIndex}
+                                    </span>
+                                    <span
+                                      className={`truncate ${
+                                        completed ? "line-through" : ""
+                                      }`}
+                                    >
+                                      {entry.subtaskTitle}
+                                    </span>
                                   </span>
                                   <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-medium opacity-75">
                                     <span
                                       aria-hidden="true"
                                       className="size-1.5 shrink-0 rounded-full"
+                                      data-project-color-dot="true"
                                       style={{ backgroundColor: colors.dot }}
                                     />
                                     <span className="truncate">
