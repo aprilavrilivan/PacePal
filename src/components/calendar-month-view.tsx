@@ -338,34 +338,39 @@ export function CalendarMonthView({
         <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
           {monthTitle}
         </h2>
-        <div className="flex items-center gap-2">
-          <button
-            aria-label="上个月"
-            className="flex size-9 items-center justify-center rounded-full border border-white/10 bg-white/10 text-lg font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
-            onClick={() => changeMonth(-1)}
-            type="button"
-          >
-            <span aria-hidden="true">‹</span>
-          </button>
-          <button
-            className="min-h-9 rounded-full border border-white/10 bg-white/10 px-4 text-sm font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
-            onClick={() =>
-              setVisibleMonth(
-                new Date(today.getFullYear(), today.getMonth(), 1),
-              )
-            }
-            type="button"
-          >
-            今天
-          </button>
-          <button
-            aria-label="下个月"
-            className="flex size-9 items-center justify-center rounded-full border border-white/10 bg-white/10 text-lg font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
-            onClick={() => changeMonth(1)}
-            type="button"
-          >
-            <span aria-hidden="true">›</span>
-          </button>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <p className="text-sm font-medium text-indigo-100/85">
+            拖动任务块以灵活调整任务安排
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              aria-label="上个月"
+              className="flex size-9 items-center justify-center rounded-full border border-white/10 bg-white/10 text-lg font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
+              onClick={() => changeMonth(-1)}
+              type="button"
+            >
+              <span aria-hidden="true">‹</span>
+            </button>
+            <button
+              className="min-h-9 rounded-full border border-white/10 bg-white/10 px-4 text-sm font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
+              onClick={() =>
+                setVisibleMonth(
+                  new Date(today.getFullYear(), today.getMonth(), 1),
+                )
+              }
+              type="button"
+            >
+              今天
+            </button>
+            <button
+              aria-label="下个月"
+              className="flex size-9 items-center justify-center rounded-full border border-white/10 bg-white/10 text-lg font-semibold text-white shadow-inner transition hover:bg-white/20 focus:ring-4 focus:ring-violet-400/25 focus:outline-none"
+              onClick={() => changeMonth(1)}
+              type="button"
+            >
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
         </div>
       </div>
 
