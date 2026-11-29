@@ -619,6 +619,12 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
   await expect(
     page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
   ).toBeVisible();
+  await expect(page.getByText("今日专注项目", { exact: true })).toHaveCount(0);
+  const actSelectorBox = await projectSelector.boundingBox();
+  const actTaskHeadingBox = await page
+    .getByRole("heading", { exact: true, name: "完成 ACT 今日练习" })
+    .boundingBox();
+  expect(actSelectorBox?.y).toBeLessThan(actTaskHeadingBox?.y ?? 0);
 
   await projectSelector.selectOption("fin");
   await expect(

@@ -2139,6 +2139,37 @@ export function PacePalApp() {
         Math.round((todayWorkedSeconds / todayScheduledSeconds) * 100),
       )
     : 0;
+  const focusAssignmentSelector =
+    todayAssignmentOptions.length > 0 ? (
+      <div className="relative inline-flex max-w-full self-start">
+        <select
+          aria-label="今日专注项目"
+          className="min-h-12 max-w-full appearance-none rounded-2xl border border-violet-200/80 bg-white/80 py-2.5 pr-12 pl-4 text-lg font-semibold text-violet-700 shadow-[0_8px_24px_rgba(67,56,126,0.1),inset_0_1px_0_white] backdrop-blur-xl transition outline-none hover:border-violet-300 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/15"
+          onChange={(event) => selectFocusAssignment(event.target.value)}
+          value={focusAssignmentId ?? ""}
+        >
+          {todayAssignmentOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-slate-500"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="m7 10 5 5 5-5"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+          />
+        </svg>
+      </div>
+    ) : null;
   const viewTitles: Record<DashboardView, string> = {
     overview: "专注",
     schedule: "日历",
@@ -2231,51 +2262,14 @@ export function PacePalApp() {
                 </div>
               ) : (
                 <>
-                  {todayAssignmentOptions.length > 0 ? (
-                    <div className="focus-panel mb-4 flex flex-col gap-3 rounded-[1.5rem] px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-                      <label
-                        className="text-sm font-semibold text-slate-500"
-                        htmlFor="focus-assignment"
-                      >
-                        今日专注项目
-                      </label>
-                      <select
-                        aria-label="今日专注项目"
-                        className="min-h-12 w-full rounded-2xl border border-white/90 bg-white/85 px-4 py-2.5 text-base font-semibold text-slate-900 shadow-[0_8px_24px_rgba(67,56,126,0.1),inset_0_1px_0_white] backdrop-blur-xl transition outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/15 sm:w-auto sm:min-w-64"
-                        id="focus-assignment"
-                        onChange={(event) =>
-                          selectFocusAssignment(event.target.value)
-                        }
-                        value={focusAssignmentId ?? ""}
-                      >
-                        {todayAssignmentOptions.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : null}
-
                   {recommendedTask ? (
                     <div className="grid min-h-[34rem] gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(32rem,1.18fr)] lg:items-stretch">
-                      <div className="focus-panel hover-lift flex h-full flex-col justify-center rounded-[1.75rem] p-7 sm:p-9 lg:p-10">
-                        <div>
+                      <div className="focus-panel hover-lift flex h-full flex-col rounded-[1.75rem] p-7 sm:p-9 lg:p-10">
+                        {focusAssignmentSelector}
+                        <div className="flex flex-1 flex-col justify-center py-8">
                           <h3 className="max-w-2xl bg-gradient-to-br from-slate-950 via-violet-950 to-indigo-700 bg-clip-text text-4xl font-semibold tracking-[-0.045em] text-transparent sm:text-5xl lg:text-[3.5rem] lg:leading-[1.04]">
                             {recommendedTask.title}
                           </h3>
-                          <button
-                            className="mt-5 text-lg font-semibold text-violet-600 transition hover:text-violet-800"
-                            onClick={() =>
-                              selectAssignment(
-                                recommendedAssignment.id,
-                                "tasks",
-                              )
-                            }
-                            type="button"
-                          >
-                            {recommendedAssignment.title}
-                          </button>
                           {recommendedBlock ? (
                             <p className="mt-6 text-sm font-semibold text-slate-500">
                               {formatScheduleDate(recommendedBlock.date)}
@@ -2370,7 +2364,12 @@ export function PacePalApp() {
                     </div>
                   ) : (
                     <div className="min-h-[26rem] p-8 sm:p-10">
-                      <h2 className="text-2xl font-semibold text-slate-950">
+                      {focusAssignmentSelector}
+                      <h2
+                        className={`text-2xl font-semibold text-slate-950 ${
+                          focusAssignmentSelector ? "mt-10" : ""
+                        }`}
+                      >
                         {focusTodayCompleted
                           ? "今日该项目已完成"
                           : "当前没有可开始的任务"}
