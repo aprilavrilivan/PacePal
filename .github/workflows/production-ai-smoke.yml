@@ -163,14 +163,33 @@ jobs:
             }
           ')"
 
-          remaining="$(jq -n \
+          progress_request="$(jq -n \
             --argjson assignment "$assignment" \
             --arg message '我已经完成选题、sources、outline 和 first draft。现在只剩 polish / format check 和 final submission review，其他都做完了，请按实际进度调整，并说明你理解了什么和具体改了什么。' \
-            '{assignment: $assignment, message: $message}' | \
-            curl -fsS --max-time 90 \
+            '{assignment: $assignment, message: $message}')"
+
+          remaining=""
+          for attempt in {1..3}; do
+            remaining="$(curl -sS --max-time 90 \
               -H 'Content-Type: application/json' \
-              --data-binary @- \
-              https://pace-pal-eta.vercel.app/api/refine)"
+              --data "$progress_request" \
+              https://pace-pal-eta.vercel.app/api/refine || true)"
+            if jq -e '
+              .model == "deepseek/deepseek-v4.1-flash-1017" and
+              ([.appliedOperations[] | select(.type == "set_status" and .status == "completed") | .taskId]
+                | contains(["sources", "outline", "draft"])) and
+              (.appliedOperations | all(
+                (.type != "reopen_task") or .taskId != "topic"
+              )) and
+              (.appliedOperations | any(.type == "reschedule")) and
+              ([.plan.subtasks[] | select(.status == "completed") | .id]
+                | contains(["topic", "sources", "outline", "draft"])) and
+              (.assistantMessage | length > 30)
+            ' <<<"$remaining" >/dev/null 2>&1; then
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then sleep 5; fi
+          done
 
           jq -e '
             .model == "deepseek/deepseek-v4.1-flash-1017" and
