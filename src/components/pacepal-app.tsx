@@ -267,6 +267,7 @@ export function PacePalApp() {
     useState<TaskSelection | null>(null);
   const [recommendationPickerOpen, setRecommendationPickerOpen] =
     useState(false);
+  const recommendationPickerRef = useRef<HTMLDivElement | null>(null);
   const [clockTick, setClockTick] = useState(() => Date.now());
   const [focusTimer, setFocusTimer] = useState<FocusTimerState | null>(null);
   const [todayPlanOpen, setTodayPlanOpen] = useState(false);
@@ -300,6 +301,34 @@ export function PacePalApp() {
     const timer = window.setInterval(() => setClockTick(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [hasRunningTask]);
+
+  useEffect(() => {
+    if (!recommendationPickerOpen) return;
+
+    function closeRecommendationPicker(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        recommendationPickerRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      setRecommendationPickerOpen(false);
+    }
+
+    function closeRecommendationPickerWithKeyboard(event: KeyboardEvent) {
+      if (event.key === "Escape") setRecommendationPickerOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeRecommendationPicker);
+    document.addEventListener("keydown", closeRecommendationPickerWithKeyboard);
+    return () => {
+      document.removeEventListener("pointerdown", closeRecommendationPicker);
+      document.removeEventListener(
+        "keydown",
+        closeRecommendationPickerWithKeyboard,
+      );
+    };
+  }, [recommendationPickerOpen]);
 
   useEffect(() => {
     if (!todayPlanOpen) return;
@@ -2278,52 +2307,61 @@ export function PacePalApp() {
                           >
                             完成
                           </button>
-                          <button
-                            className={`${secondaryButtonClassName} min-h-14 rounded-2xl px-7 text-lg`}
-                            onClick={() =>
-                              setRecommendationPickerOpen((open) => !open)
-                            }
-                            type="button"
+                          <div
+                            className="relative"
+                            ref={recommendationPickerRef}
                           >
-                            手动选择
-                          </button>
-                        </div>
-
-                        {recommendationPickerOpen ? (
-                          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                            <label
-                              className="text-sm font-semibold text-slate-600"
-                              htmlFor="manual-recommendation"
+                            <button
+                              aria-expanded={recommendationPickerOpen}
+                              aria-haspopup="listbox"
+                              className={`${secondaryButtonClassName} min-h-14 rounded-2xl px-7 text-lg`}
+                              onClick={() =>
+                                setRecommendationPickerOpen((open) => !open)
+                              }
+                              type="button"
                             >
-                              选择子任务
-                            </label>
-                            <select
-                              className={fieldClassName}
-                              id="manual-recommendation"
-                              onChange={(event) => {
-                                const [assignmentId, subtaskId] =
-                                  event.target.value.split("::");
-                                if (!assignmentId || !subtaskId) return;
-                                setManualRecommendation({
-                                  assignmentId,
-                                  subtaskId,
-                                });
-                                setRecommendationPickerOpen(false);
-                              }}
-                              value=""
-                            >
-                              <option value="">选择一个待完成子任务</option>
-                              {todayFocusTaskOptions.map((task) => (
-                                <option
-                                  key={`${focusAssignmentId}-${task.id}`}
-                                  value={`${focusAssignmentId}::${task.id}`}
-                                >
-                                  {task.title}
-                                </option>
-                              ))}
-                            </select>
+                              手动选择
+                            </button>
+                            {recommendationPickerOpen ? (
+                              <div
+                                aria-label="选择子任务"
+                                className="absolute bottom-[calc(100%+0.75rem)] left-0 z-30 w-72 overflow-hidden rounded-2xl border border-violet-200/80 bg-white/95 p-2 shadow-[0_20px_45px_rgba(51,46,109,0.2),inset_0_1px_0_white] backdrop-blur-2xl lg:bottom-0 lg:left-full lg:ml-3"
+                                role="listbox"
+                              >
+                                {todayFocusTaskOptions.map((task) => {
+                                  const value = `${focusAssignmentId}::${task.id}`;
+                                  const selected =
+                                    manualRecommendation?.assignmentId ===
+                                      focusAssignmentId &&
+                                    manualRecommendation.subtaskId === task.id;
+                                  return (
+                                    <button
+                                      aria-selected={selected}
+                                      className={`block w-full rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition focus:ring-4 focus:ring-violet-500/10 focus:outline-none ${
+                                        selected
+                                          ? "bg-violet-100 text-violet-800"
+                                          : "text-slate-700 hover:bg-violet-50 hover:text-violet-800"
+                                      }`}
+                                      key={value}
+                                      onClick={() => {
+                                        if (!focusAssignmentId) return;
+                                        setManualRecommendation({
+                                          assignmentId: focusAssignmentId,
+                                          subtaskId: task.id,
+                                        });
+                                        setRecommendationPickerOpen(false);
+                                      }}
+                                      role="option"
+                                      type="button"
+                                    >
+                                      {task.title}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
+                        </div>
                       </div>
 
                       <div className="hover-lift flex min-h-[25rem] flex-col items-center justify-center rounded-[1.75rem] border border-white/10 bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.24),transparent_24rem),linear-gradient(145deg,#171a29,#0b0d15)] px-4 py-8 text-white shadow-[0_28px_65px_rgba(15,23,42,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] sm:px-8 sm:py-10">

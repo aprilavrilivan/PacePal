@@ -314,7 +314,11 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await page.getByLabel("本轮专注时间").blur();
   await expect(page.getByLabel("本轮专注时间")).toHaveValue("35");
   await page.getByRole("button", { name: "手动选择" }).click();
-  await page.getByLabel("选择子任务").selectOption({ index: 1 });
+  const manualTaskPicker = page.getByRole("listbox", {
+    name: "选择子任务",
+  });
+  await manualTaskPicker.getByRole("option").first().click();
+  await expect(manualTaskPicker).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "开始" }).click();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
@@ -648,12 +652,13 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
   expect(todayPlanProjectColors.act).not.toBe(todayPlanProjectColors.fin);
   await page.getByRole("button", { name: "收起今日计划" }).click();
   await page.getByRole("button", { name: "手动选择" }).click();
-  await expect(page.getByLabel("选择子任务").locator("option")).toHaveText([
-    "选择一个待完成子任务",
+  const taskPicker = page.getByRole("listbox", { name: "选择子任务" });
+  await expect(taskPicker.getByRole("option")).toHaveText([
     "整理 FIN 今日资料",
     "完成 FIN 今日草稿",
   ]);
-  await page.getByRole("button", { name: "手动选择" }).click();
+  await taskPicker.getByRole("option").first().click();
+  await expect(taskPicker).toHaveCount(0);
 
   await page.getByRole("button", { exact: true, name: "完成" }).click();
   await expect(

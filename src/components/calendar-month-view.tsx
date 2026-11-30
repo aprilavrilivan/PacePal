@@ -453,7 +453,7 @@ export function CalendarMonthView({
               <span aria-hidden="true">›</span>
             </button>
           </div>
-          <p className="rounded-full border border-indigo-300/25 bg-[radial-gradient(circle_at_75%_-50%,rgba(165,180,252,0.34),transparent_11rem),linear-gradient(135deg,rgba(99,102,241,0.27),rgba(139,92,246,0.18))] px-5 py-2.5 text-center text-sm font-semibold tracking-[-0.01em] whitespace-nowrap text-indigo-50 shadow-[0_7px_18px_rgba(8,11,30,0.18),inset_0_1px_0_rgba(255,255,255,0.14)] transition-[transform,box-shadow,filter,border-color] duration-200 hover:-translate-y-0.5 hover:border-indigo-200/45 hover:shadow-[0_11px_24px_rgba(8,11,30,0.25),0_0_18px_rgba(129,140,248,0.12),inset_0_1px_0_rgba(255,255,255,0.2)] hover:brightness-110">
+          <p className="rounded-full border border-indigo-300/25 bg-[radial-gradient(circle_at_75%_-50%,rgba(165,180,252,0.34),transparent_11rem),linear-gradient(135deg,rgba(99,102,241,0.27),rgba(139,92,246,0.18))] px-6 py-3 text-center text-base font-semibold tracking-[-0.01em] whitespace-nowrap text-indigo-50 shadow-[0_7px_18px_rgba(8,11,30,0.18),inset_0_1px_0_rgba(255,255,255,0.14)] transition-[transform,box-shadow,filter,border-color] duration-200 hover:-translate-y-0.5 hover:border-indigo-200/45 hover:shadow-[0_11px_24px_rgba(8,11,30,0.25),0_0_18px_rgba(129,140,248,0.12),inset_0_1px_0_rgba(255,255,255,0.2)] hover:brightness-110">
             拖动任务块以灵活调整任务安排
           </p>
         </div>
