@@ -85,7 +85,7 @@ jobs:
                 scheduleNotice: "",
                 chatMessages: []
               },
-              message: "把第一个子任务拆成两个能独立完成的小步骤，并说明你理解了什么和具体改了什么。"
+              message: "把第一个子任务拆成两个能独立完成的小步骤，随后重新安排日历，并说明你理解了什么和具体改了什么。"
             }')"
           refinement="$(curl -fsS --max-time 90 \
             -H 'Content-Type: application/json' \
