@@ -328,12 +328,8 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   const focusMode = page.getByTestId("focus-mode");
   await expect(focusMode).toBeVisible();
   await expect
-    .poll(() =>
-      page.evaluate(() =>
-        document.fullscreenElement?.classList.contains("focus-immersive-shell"),
-      ),
-    )
-    .toBe(true);
+    .poll(() => page.evaluate(() => document.fullscreenElement))
+    .toBe(null);
   const focusBounds = await focusMode.boundingBox();
   const viewport = page.viewportSize();
   expect(focusBounds).not.toBeNull();
@@ -351,16 +347,17 @@ test("creates a project shell, generates its first breakdown in chat, and persis
     page.getByRole("button", { exact: true, name: "完成" }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "手动选择" })).toHaveCount(0);
-  await page.getByRole("button", { exact: true, name: "暂停" }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.fullscreenElement))
-    .toBe(null);
+  await page.keyboard.press("Escape");
   await expect(focusMode).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "继续" }),
   ).toBeVisible();
   await expect(page.getByLabel("本轮专注时间")).toBeEnabled();
   await page.getByRole("button", { exact: true, name: "继续" }).click();
+  await expect(focusMode).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement))
+    .toBe(null);
   await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "暂停" }).click();
 

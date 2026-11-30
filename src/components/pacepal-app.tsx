@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { CalendarMonthView } from "@/components/calendar-month-view";
 import { FlipCountdown } from "@/components/flip-countdown";
@@ -280,7 +281,6 @@ export function PacePalApp() {
     [],
   );
   const todayPlanRef = useRef<HTMLElement | null>(null);
-  const focusSurfaceRef = useRef<HTMLElement | null>(null);
   const todayPlanDragRef = useRef<TodayPlanDragState | null>(null);
   const suppressTodayPlanClickRef = useRef(false);
   const userId = user?.id ?? null;
@@ -980,8 +980,6 @@ export function PacePalApp() {
     budgetMinutes: number,
   ) {
     const now = new Date();
-    const fullscreenRequest = focusSurfaceRef.current?.requestFullscreen?.();
-    fullscreenRequest?.catch(() => undefined);
     setFocusTimer((current) => {
       const sameTask =
         current?.assignmentId === assignmentId && current.subtaskId === id;
@@ -1005,9 +1003,6 @@ export function PacePalApp() {
     fallbackRemainingSeconds: number,
   ) {
     const now = new Date();
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-    }
     setFocusTimer((current) =>
       current?.assignmentId === assignmentId && current.subtaskId === id
         ? {
@@ -2184,35 +2179,50 @@ export function PacePalApp() {
         {dashboardView === "overview" ? (
           <section className="space-y-5">
             <section
-              className={`${surfaceClassName} focus-immersive-shell overflow-hidden p-3 sm:p-4`}
-              ref={focusSurfaceRef}
+              className={`${surfaceClassName} overflow-hidden p-3 sm:p-4`}
             >
               {focusTimerRunning && recommendedTask ? (
-                <div
-                  className="fixed inset-0 z-[100] flex min-h-dvh flex-col items-center justify-center gap-16 overflow-hidden bg-[radial-gradient(circle_at_50%_8%,rgba(99,102,241,0.3),transparent_40rem),radial-gradient(circle_at_15%_90%,rgba(124,58,237,0.16),transparent_32rem),linear-gradient(145deg,#151827,#070912)] px-5 py-12 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] sm:px-10 lg:px-16"
-                  data-testid="focus-mode"
-                >
-                  <div className="w-full max-w-6xl">
-                    <FlipCountdown
-                      immersive
-                      isRunning
-                      remainingSeconds={focusRemainingSeconds}
-                    />
-                  </div>
-                  <button
-                    className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-9 py-3.5 text-lg font-semibold text-white shadow-[0_14px_34px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-white/15 focus:ring-4 focus:ring-violet-400/30 focus:outline-none"
-                    onClick={() =>
+                createPortal(
+                  <div
+                    aria-label={`正在专注：${recommendedTask.title}`}
+                    aria-modal="true"
+                    className="fixed inset-0 z-[100] flex min-h-dvh flex-col items-center justify-center gap-16 overflow-hidden bg-[radial-gradient(circle_at_50%_8%,rgba(99,102,241,0.3),transparent_40rem),radial-gradient(circle_at_15%_90%,rgba(124,58,237,0.16),transparent_32rem),linear-gradient(145deg,#151827,#070912)] px-5 py-12 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] sm:px-10 lg:px-16"
+                    data-testid="focus-mode"
+                    onKeyDown={(event) => {
+                      if (event.key !== "Escape") return;
+                      event.preventDefault();
                       pauseFocusTask(
                         recommendedTask.id,
                         recommendedAssignment.id,
                         focusRemainingSeconds,
-                      )
-                    }
-                    type="button"
+                      );
+                    }}
+                    role="dialog"
                   >
-                    暂停
-                  </button>
-                </div>
+                    <div className="w-full max-w-6xl">
+                      <FlipCountdown
+                        immersive
+                        isRunning
+                        remainingSeconds={focusRemainingSeconds}
+                      />
+                    </div>
+                    <button
+                      autoFocus
+                      className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-9 py-3.5 text-lg font-semibold text-white shadow-[0_14px_34px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-white/15 focus:ring-4 focus:ring-violet-400/30 focus:outline-none"
+                      onClick={() =>
+                        pauseFocusTask(
+                          recommendedTask.id,
+                          recommendedAssignment.id,
+                          focusRemainingSeconds,
+                        )
+                      }
+                      type="button"
+                    >
+                      暂停
+                    </button>
+                  </div>,
+                  document.body,
+                )
               ) : (
                 <>
                   {recommendedTask ? (
