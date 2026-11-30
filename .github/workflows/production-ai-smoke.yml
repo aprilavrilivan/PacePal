@@ -52,7 +52,7 @@ jobs:
           deadline="$(date -u -d '+21 days' '+%Y-%m-%dT18:00:00.000Z')"
           response="$(curl -fsS --max-time 90 \
             -H 'Content-Type: application/json' \
-            --data "{\"title\":\"人工智能课程研究计划\",\"requirements\":\"比较两种方法，完成资料整理、提纲、初稿和复核。\",\"deliverable\":\"1500 字研究报告\",\"deadline\":\"$deadline\",\"priority\":\"high\"}" \
+            --data "{\"title\":\"CNN 与 Transformer 图像分类方法比较研究\",\"requirements\":\"比较 CNN 与 Vision Transformer（ViT）两种图像分类方法。围绕模型结构、分类性能、训练成本和适用场景，依次完成可靠资料检索、对比提纲、1500 字初稿、事实与格式复核。不得虚构实验数据。\",\"deliverable\":\"一篇 1500 字、含参考资料的中文研究报告\",\"deadline\":\"$deadline\",\"priority\":\"high\"}" \
             https://pace-pal-eta.vercel.app/api/plan)"
 
           jq '{model, usage, subtaskCount: (.subtasks | length)}' <<<"$response"
@@ -72,9 +72,9 @@ jobs:
                 id: "production-smoke",
                 createdAt: "2026-11-26T00:00:00.000Z",
                 status: "scheduled",
-                title: "人工智能课程研究计划",
-                requirements: "比较两种方法，完成资料整理、提纲、初稿和复核。",
-                deliverable: "1500 字研究报告",
+                title: "CNN 与 Transformer 图像分类方法比较研究",
+                requirements: "比较 CNN 与 Vision Transformer（ViT）两种图像分类方法。围绕模型结构、分类性能、训练成本和适用场景，依次完成可靠资料检索、对比提纲、1500 字初稿、事实与格式复核。不得虚构实验数据。",
+                deliverable: "一篇 1500 字、含参考资料的中文研究报告",
                 deadline: $deadline,
                 priority: "high",
                 subtasks: $tasks,
@@ -85,7 +85,7 @@ jobs:
                 scheduleNotice: "",
                 chatMessages: []
               },
-              message: "把当前推荐的子任务拆成两个能独立完成的小步骤，并说明你理解了什么和具体改了什么。"
+              message: "把第一个子任务拆成两个能独立完成的小步骤，并说明你理解了什么和具体改了什么。"
             }')"
           refinement="$(curl -fsS --max-time 90 \
             -H 'Content-Type: application/json' \
