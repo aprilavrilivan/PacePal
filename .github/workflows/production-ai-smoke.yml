@@ -87,10 +87,24 @@ jobs:
               },
               message: "把第一个子任务拆成两个能独立完成的小步骤，随后重新安排日历，并说明你理解了什么和具体改了什么。"
             }')"
-          refinement="$(curl -fsS --max-time 90 \
-            -H 'Content-Type: application/json' \
-            --data "$refine_request" \
-            https://pace-pal-eta.vercel.app/api/refine)"
+          refinement=""
+          for attempt in {1..3}; do
+            refinement="$(curl -sS --max-time 90 \
+              -H 'Content-Type: application/json' \
+              --data "$refine_request" \
+              https://pace-pal-eta.vercel.app/api/refine || true)"
+            if jq -e '
+              .model == "deepseek/deepseek-v4.1-flash-1017" and
+              .usage.inputTokens > 0 and
+              (.appliedOperations | any(.type == "split_task")) and
+              (.appliedOperations | any(.type == "reschedule")) and
+              (.plan.subtasks | length >= 5) and
+              (.assistantMessage | length > 20)
+            ' <<<"$refinement" >/dev/null 2>&1; then
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then sleep 5; fi
+          done
 
           jq '{model, usage, assistantMessage, appliedOperations, planVersion: .plan.planVersion}' <<<"$refinement"
           jq -e '
