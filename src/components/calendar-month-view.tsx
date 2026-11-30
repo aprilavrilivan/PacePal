@@ -429,12 +429,12 @@ export function CalendarMonthView({
   }
 
   return (
-    <section aria-label={`${monthTitle}日历`} className="relative pt-12">
-      <p className="absolute top-0 right-4 z-10 flex min-h-14 max-w-[calc(100%-2rem)] items-center rounded-[1.4rem] border border-white/10 bg-[radial-gradient(circle_at_82%_-30%,rgba(129,140,248,0.36),transparent_13rem),linear-gradient(135deg,#24284d_0%,#171a2d_55%,#0d1020_100%)] px-5 text-right text-sm font-semibold tracking-[-0.01em] text-indigo-50 shadow-[0_14px_34px_rgba(12,15,36,0.22),inset_0_1px_0_rgba(255,255,255,0.14)] sm:right-6 sm:px-6 sm:text-base">
+    <section aria-label={`${monthTitle}日历`} className="relative pt-10">
+      <p className="absolute top-0 right-0 z-10 flex min-h-16 w-[min(25rem,calc(100%-2rem))] items-center justify-center rounded-t-[1.75rem] rounded-bl-[3rem] border border-b-0 border-white/10 bg-[radial-gradient(circle_at_78%_-35%,rgba(129,140,248,0.34),transparent_13rem),linear-gradient(135deg,#24284d_0%,#171a2d_56%,#0d1020_100%)] px-6 pl-12 text-center text-sm font-semibold tracking-[-0.01em] text-indigo-50 shadow-[0_-8px_28px_rgba(15,18,43,0.1),inset_0_1px_0_rgba(255,255,255,0.12)] sm:text-base">
         拖动任务块以灵活调整任务安排
       </p>
       <div className="luxury-surface overflow-hidden rounded-[1.75rem]">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 py-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
+        <div className="flex min-h-[5.75rem] flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 pt-8 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
             {monthTitle}
           </h2>
@@ -512,7 +512,7 @@ export function CalendarMonthView({
 
                       return (
                         <div
-                          className={`min-h-[10rem] min-w-0 p-2.5 transition ${
+                          className={`min-h-[8.25rem] min-w-0 p-2.5 transition ${
                             isWeekend
                               ? "bg-slate-100/90"
                               : "bg-white/90 backdrop-blur-sm"
