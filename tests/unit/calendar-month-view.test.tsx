@@ -51,6 +51,28 @@ describe("calendar month view", () => {
     vi.useRealTimers();
   });
 
+  it("places month navigation around the month title and replaces today with drag guidance", () => {
+    render(
+      <CalendarMonthView
+        assignments={[]}
+        onMoveSubtask={vi.fn()}
+        onSelectAssignment={vi.fn()}
+      />,
+    );
+
+    const monthTitle = screen.getByRole("heading", { name: "2026年11月" });
+    expect(monthTitle.previousElementSibling).toBe(
+      screen.getByRole("button", { name: "上个月" }),
+    );
+    expect(monthTitle.nextElementSibling).toBe(
+      screen.getByRole("button", { name: "下个月" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: /^今天$/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("拖动任务块以灵活调整任务安排")).toBeVisible();
+  });
+
   it("lets the busiest day grow its week and reorders tasks within a day", () => {
     const onSelectAssignment = vi.fn();
     const onMoveSubtask = vi.fn();
