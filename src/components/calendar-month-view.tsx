@@ -430,11 +430,46 @@ export function CalendarMonthView({
 
   return (
     <section aria-label={`${monthTitle}日历`} className="relative pt-10">
-      <p className="absolute top-0 right-0 z-10 flex min-h-16 w-[min(25rem,calc(100%-2rem))] items-center justify-center rounded-t-[1.75rem] rounded-bl-[3rem] border border-b-0 border-white/10 bg-[radial-gradient(circle_at_78%_-35%,rgba(129,140,248,0.34),transparent_13rem),linear-gradient(135deg,#24284d_0%,#171a2d_56%,#0d1020_100%)] px-6 pl-12 text-center text-sm font-semibold tracking-[-0.01em] text-indigo-50 shadow-[0_-8px_28px_rgba(15,18,43,0.1),inset_0_1px_0_rgba(255,255,255,0.12)] sm:text-base">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 z-10 h-[42px] w-[min(25rem,calc(100%-2rem))] drop-shadow-[0_-7px_24px_rgba(15,18,43,0.09)]"
+        data-calendar-guidance-shape="true"
+      >
+        <svg
+          className="size-full overflow-visible"
+          preserveAspectRatio="none"
+          viewBox="0 0 400 42"
+        >
+          <defs>
+            <linearGradient
+              id="calendar-guidance-fill"
+              x1="0"
+              x2="0"
+              y1="0"
+              y2="1"
+            >
+              <stop offset="0" stopColor="#292d51" />
+              <stop offset="1" stopColor="#171a2d" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0 40 C31 40 43 36 53 22 C63 7 71 2 82 2 H328 C339 2 346 8 355 23 C366 38 378 40 400 40 V42 H0 Z"
+            fill="url(#calendar-guidance-fill)"
+          />
+          <path
+            d="M0 40 C31 40 43 36 53 22 C63 7 71 2 82 2 H328 C339 2 346 8 355 23 C366 38 378 40 400 40"
+            fill="none"
+            stroke="rgba(255,255,255,0.19)"
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
+      <p className="absolute top-0 right-0 z-20 flex h-10 w-[min(25rem,calc(100%-2rem))] items-center justify-center px-8 text-center text-sm font-semibold tracking-[-0.01em] whitespace-nowrap text-indigo-50 sm:px-14 sm:text-base">
         拖动任务块以灵活调整任务安排
       </p>
       <div className="luxury-surface overflow-hidden rounded-[1.75rem]">
-        <div className="flex min-h-[5.75rem] flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 pt-8 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
+        <div className="flex min-h-[5.5rem] flex-wrap items-end justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 pt-8 pb-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
             {monthTitle}
           </h2>
