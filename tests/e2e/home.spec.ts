@@ -1016,6 +1016,8 @@ test("grows busy calendar weeks, supports drag scheduling and ordering, and dist
   });
 
   expect(cellStyles.weekend?.cellClass).toContain("bg-slate-100/90");
+  expect(cellStyles.weekend?.numberClass).toContain("text-slate-700");
+  expect(cellStyles.weekend?.numberClass).not.toContain("text-slate-400");
   expect(cellStyles.adjacentWeekday?.cellClass).toContain("bg-white/90");
   expect(cellStyles.adjacentWeekday?.cellClass).not.toContain("opacity-45");
   expect(cellStyles.adjacentWeekday?.numberClass).toContain("text-slate-400");

@@ -245,7 +245,7 @@ describe("calendar month view", () => {
     },
   );
 
-  it("uses gray backgrounds for weekends but not out-of-month weekdays", () => {
+  it("uses gray weekend backgrounds while keeping current-month dates dark", () => {
     const { container } = render(
       <CalendarMonthView
         assignments={[]}
@@ -256,6 +256,9 @@ describe("calendar month view", () => {
 
     expect(container.querySelector('[data-date="2026-11-28"]')).toHaveClass(
       "bg-slate-100/90",
+    );
+    expect(container.querySelector('time[datetime="2026-11-28"]')).toHaveClass(
+      "text-slate-700",
     );
 
     const outOfMonthWeekday = container.querySelector(

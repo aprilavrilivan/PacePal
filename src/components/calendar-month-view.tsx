@@ -515,7 +515,7 @@ export function CalendarMonthView({
                               className={`flex size-7 items-center justify-center rounded-full text-sm font-semibold ${
                                 isToday
                                   ? "bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-[0_6px_16px_rgba(79,70,229,0.35)]"
-                                  : !isCurrentMonth || isWeekend
+                                  : !isCurrentMonth
                                     ? "text-slate-400"
                                     : "text-slate-700"
                               }`}
