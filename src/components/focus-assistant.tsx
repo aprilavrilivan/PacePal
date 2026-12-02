@@ -6,7 +6,9 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 
 import type {
   ChatMessage,
@@ -44,16 +46,19 @@ type ResizeState = {
 const margin = 16;
 const minimumSize = { height: 420, width: 320 };
 
+function subscribeToBrowser() {
+  return () => undefined;
+}
+
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
 function suggestionCount(suggestion: FocusSuggestion) {
   return (
-    Number(Boolean(suggestion.intention)) +
     suggestion.actionSteps.length +
     Number(Boolean(suggestion.notesAppend)) +
-    suggestion.capturesToAdd.length
+    Number(Boolean(suggestion.notesReplacement))
   );
 }
 
@@ -67,6 +72,11 @@ export function FocusAssistant({
   task,
 }: FocusAssistantProps) {
   const [draftState, setDraftState] = useState({ taskId: task.id, value: "" });
+  const mounted = useSyncExternalStore(
+    subscribeToBrowser,
+    () => true,
+    () => false,
+  );
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<Point>({ left: 280, top: 120 });
   const [size, setSize] = useState<Size>({ height: 580, width: 410 });
@@ -220,23 +230,29 @@ export function FocusAssistant({
     }
   }
 
+  if (!mounted) return null;
+
   if (!open) {
-    return (
+    return createPortal(
       <button
-        aria-label="打开专注 AI"
-        className="fixed bottom-5 left-5 z-50 flex size-14 items-center justify-center rounded-2xl border border-white/30 bg-gradient-to-br from-violet-600 via-indigo-600 to-sky-500 font-bold text-white shadow-[0_18px_45px_rgba(79,70,229,0.35),inset_0_1px_0_rgba(255,255,255,0.3)] transition hover:-translate-y-1 focus:ring-4 focus:ring-violet-500/20 focus:outline-none sm:bottom-6 sm:left-[17rem]"
+        aria-label="打开手帐 AI"
+        className="fixed bottom-5 left-5 z-[80] flex h-20 min-w-20 flex-col items-center justify-center rounded-[1.65rem] border border-white/35 bg-[radial-gradient(circle_at_75%_10%,rgba(125,211,252,0.8),transparent_2rem),linear-gradient(145deg,#7c3aed,#4f46e5_58%,#2563eb)] px-4 text-white shadow-[0_22px_55px_rgba(79,70,229,0.5),0_0_0_6px_rgba(129,140,248,0.1),inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:-translate-y-1.5 hover:scale-[1.03] hover:shadow-[0_28px_65px_rgba(79,70,229,0.58),0_0_0_8px_rgba(129,140,248,0.13),inset_0_1px_0_rgba(255,255,255,0.4)] focus:ring-4 focus:ring-violet-500/25 focus:outline-none sm:bottom-6 sm:left-[17rem]"
         onClick={() => setOpen(true)}
         type="button"
       >
-        AI
-      </button>
+        <span className="text-xl leading-none font-extrabold">AI</span>
+        <span className="mt-1 text-[11px] font-semibold tracking-[0.08em] text-indigo-100">
+          手帐助手
+        </span>
+      </button>,
+      document.body,
     );
   }
 
-  return (
+  return createPortal(
     <aside
-      aria-label="专注 AI 助手"
-      className="fixed z-50 flex overflow-hidden rounded-[1.6rem] border border-white/70 bg-white/90 shadow-[0_30px_90px_rgba(51,46,117,0.3),inset_0_1px_0_white] backdrop-blur-2xl"
+      aria-label="手帐 AI 助手"
+      className="fixed z-[80] flex overflow-hidden rounded-[1.6rem] border border-white/70 bg-white/90 shadow-[0_30px_90px_rgba(51,46,117,0.3),inset_0_1px_0_white] backdrop-blur-2xl"
       ref={panelRef}
       style={{
         height: size.height,
@@ -264,7 +280,7 @@ export function FocusAssistant({
             </div>
           </div>
           <button
-            aria-label="折叠专注 AI"
+            aria-label="折叠手帐 AI"
             className="flex size-9 shrink-0 items-center justify-center rounded-xl text-lg text-indigo-100 transition hover:bg-white/15 hover:text-white focus:ring-4 focus:ring-white/15 focus:outline-none"
             onClick={() => setOpen(false)}
             type="button"
@@ -353,7 +369,7 @@ export function FocusAssistant({
           ) : null}
           <form className="flex items-end gap-2" onSubmit={submit}>
             <label className="sr-only" htmlFor="focus-ai-message">
-              给专注 AI 的消息
+              给手帐 AI 的消息
             </label>
             <textarea
               className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
@@ -367,7 +383,7 @@ export function FocusAssistant({
               value={draft}
             />
             <button
-              aria-label="发送给专注 AI"
+              aria-label="发送给手帐 AI"
               className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.25)] disabled:opacity-40"
               disabled={busy || !draft.trim()}
               type="submit"
@@ -387,6 +403,7 @@ export function FocusAssistant({
         onPointerUp={endResize}
         type="button"
       />
-    </aside>
+    </aside>,
+    document.body,
   );
 }

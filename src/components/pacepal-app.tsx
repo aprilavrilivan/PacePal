@@ -893,7 +893,11 @@ export function PacePalApp() {
         };
       });
       if (reopening) {
-        return { ...current, scheduleNotice: "", subtasks };
+        return rebuildAssignmentSchedule(
+          { ...current, subtasks },
+          "任务已恢复，日历安排已更新",
+          now,
+        );
       }
       return rebuildAssignmentSchedule(
         { ...current, subtasks },
@@ -968,17 +972,6 @@ export function PacePalApp() {
     );
   }
 
-  function addFocusCapture(id: string, assignmentId: string, content: string) {
-    const createdAt = new Date().toISOString();
-    updateFocusJournal(id, assignmentId, (journal) => ({
-      ...journal,
-      captures: [
-        ...journal.captures.slice(-99),
-        { content, createdAt, id: createId("focus-capture") },
-      ],
-    }));
-  }
-
   function addFocusActionStep(
     id: string,
     assignmentId: string,
@@ -1014,17 +1007,6 @@ export function PacePalApp() {
     updateFocusJournal(id, assignmentId, (journal) => ({
       ...journal,
       actionSteps: journal.actionSteps.filter((step) => step.id !== actionId),
-    }));
-  }
-
-  function removeFocusCapture(
-    id: string,
-    assignmentId: string,
-    captureId: string,
-  ) {
-    updateFocusJournal(id, assignmentId, (journal) => ({
-      ...journal,
-      captures: journal.captures.filter((capture) => capture.id !== captureId),
     }));
   }
 
@@ -1066,55 +1048,6 @@ export function PacePalApp() {
               }
             : subtask,
         ),
-      }),
-      assignmentId,
-    );
-  }
-
-  function completeFocusTask(id: string, assignmentId: string) {
-    setFocusTimer(null);
-    setFocusedTask(null);
-    const now = new Date();
-    updateAssignment(
-      (current) =>
-        rebuildAssignmentSchedule(
-          {
-            ...current,
-            subtasks: current.subtasks.map((subtask) =>
-              subtask.id === id
-                ? {
-                    ...settleActiveTime(recordFocusSession(subtask, now), now),
-                    postponedUntil: null,
-                    status: "completed",
-                  }
-                : subtask,
-            ),
-          },
-          "完成状态已更新，后续安排已重排",
-          now,
-        ),
-      assignmentId,
-    );
-    setDashboardView("schedule");
-    setScreen("dashboard");
-  }
-
-  function reopenFocusTask(id: string, assignmentId: string) {
-    setFocusTimer(null);
-    updateAssignment(
-      (current) => ({
-        ...current,
-        subtasks: current.subtasks.map((subtask) =>
-          subtask.id === id
-            ? {
-                ...subtask,
-                activeSince: null,
-                postponedUntil: null,
-                status: "todo",
-              }
-            : subtask,
-        ),
-        scheduleNotice: "",
       }),
       assignmentId,
     );
@@ -1784,24 +1717,19 @@ export function PacePalApp() {
               content,
               id: createId("focus-action"),
             }));
-          const addedCaptures = suggestion.capturesToAdd.map((content) => ({
-            content,
-            createdAt: now,
-            id: createId("focus-capture"),
-          }));
-          const notes = suggestion.notesAppend
-            ? [journal.notes.trim(), suggestion.notesAppend]
-                .filter(Boolean)
-                .join("\n\n")
-                .slice(0, 20000)
-            : journal.notes;
+          const notes = suggestion.notesReplacement
+            ? suggestion.notesReplacement
+            : suggestion.notesAppend
+              ? [journal.notes.trim(), suggestion.notesAppend]
+                  .filter(Boolean)
+                  .join("\n\n")
+                  .slice(0, 20000)
+              : journal.notes;
           return {
             ...task,
             focusJournal: {
               ...journal,
               actionSteps: [...journal.actionSteps, ...addedSteps].slice(-100),
-              captures: [...journal.captures, ...addedCaptures].slice(-100),
-              intention: suggestion.intention ?? journal.intention,
               notes,
               updatedAt: now,
             },
@@ -2323,8 +2251,7 @@ export function PacePalApp() {
     : -1;
   const focusedChatMessages =
     focusedAssignment?.chatMessages.filter(
-      (message) =>
-        message.context === "focus" && message.subtaskId === focusedSubtask?.id,
+      (message) => message.context === "focus",
     ) ?? [];
   const focusTimerRunning =
     focusedSubtask?.status === "in_progress" &&
@@ -2342,7 +2269,7 @@ export function PacePalApp() {
     ? Math.round((todayCompletedTasks / todayBlocks.length) * 100)
     : 0;
   const viewTitles: Record<DashboardView, string> = {
-    overview: "专注",
+    overview: "手帐",
     schedule: "日历",
     tasks: "任务",
   };
@@ -2408,7 +2335,6 @@ export function PacePalApp() {
                   elapsedSeconds={focusedElapsedSeconds}
                   isRunning={focusTimerRunning}
                   journal={focusedJournal}
-                  key={`${focusedAssignment.id}:${focusedSubtask.id}`}
                   onAddActionStep={(content) =>
                     addFocusActionStep(
                       focusedSubtask.id,
@@ -2416,24 +2342,7 @@ export function PacePalApp() {
                       content,
                     )
                   }
-                  onAddCapture={(content) =>
-                    addFocusCapture(
-                      focusedSubtask.id,
-                      focusedAssignment.id,
-                      content,
-                    )
-                  }
                   onBack={() => setDashboardView("schedule")}
-                  onComplete={() =>
-                    completeFocusTask(focusedSubtask.id, focusedAssignment.id)
-                  }
-                  onIntentionChange={(value) =>
-                    updateFocusJournal(
-                      focusedSubtask.id,
-                      focusedAssignment.id,
-                      (journal) => ({ ...journal, intention: value }),
-                    )
-                  }
                   onNext={
                     focusedTaskIndex < focusedAssignment.subtasks.length - 1
                       ? () =>
@@ -2470,19 +2379,6 @@ export function PacePalApp() {
                       actionId,
                     )
                   }
-                  onRemoveCapture={(captureId) =>
-                    removeFocusCapture(
-                      focusedSubtask.id,
-                      focusedAssignment.id,
-                      captureId,
-                    )
-                  }
-                  onReopen={() =>
-                    reopenFocusTask(focusedSubtask.id, focusedAssignment.id)
-                  }
-                  onSplitBlocked={() =>
-                    splitBlockedTask(focusedSubtask.id, focusedAssignment.id)
-                  }
                   onToggleActionStep={(actionId) =>
                     toggleFocusActionStep(
                       focusedSubtask.id,
@@ -2506,7 +2402,9 @@ export function PacePalApp() {
                   onApplySuggestion={(messageId, suggestion) =>
                     applyFocusSuggestion(
                       focusedAssignment.id,
-                      focusedSubtask.id,
+                      focusedAssignment.chatMessages.find(
+                        (message) => message.id === messageId,
+                      )?.subtaskId ?? focusedSubtask.id,
                       messageId,
                       suggestion,
                     )
@@ -2883,6 +2781,8 @@ export function PacePalApp() {
                   : 0;
                 const deadlineProgress = deadlineRemainingPercent(item);
                 const selected = item.id === assignment.id;
+                const colors =
+                  assignmentColorsById.get(item.id) ?? assignmentColors(0);
                 return (
                   <article
                     className={`premium-task-card hover-lift relative min-h-52 overflow-hidden rounded-[1.6rem] border backdrop-blur-2xl transition ${
@@ -2891,14 +2791,26 @@ export function PacePalApp() {
                         : "border-white/90 bg-[linear-gradient(145deg,rgba(255,255,255,0.94),rgba(245,247,255,0.8))] shadow-[0_1px_2px_rgba(31,41,79,0.05),0_18px_42px_rgba(53,51,112,0.1),inset_0_1px_0_white] hover:border-indigo-200"
                     }`}
                     key={item.id}
+                    style={{
+                      background: `radial-gradient(circle at 90% 0%, ${colors.background}, transparent 15rem), linear-gradient(145deg, rgba(255,255,255,0.97), ${colors.background})`,
+                      borderColor: selected ? colors.dot : colors.border,
+                    }}
                   >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 top-0 h-1"
+                      style={{ backgroundColor: colors.dot }}
+                    />
                     <button
                       aria-pressed={selected}
                       className="flex min-h-52 w-full flex-col p-6 text-left focus:ring-4 focus:ring-violet-500/10 focus:outline-none focus:ring-inset"
                       onClick={() => selectAssignment(item.id, "tasks")}
                       type="button"
                     >
-                      <span className="pr-36 text-lg font-semibold text-slate-950">
+                      <span
+                        className="pr-36 text-lg font-semibold"
+                        style={{ color: colors.text }}
+                      >
                         {item.title}
                       </span>
                       <span className="mt-auto block w-full pt-5">
@@ -2942,8 +2854,11 @@ export function PacePalApp() {
                             role="progressbar"
                           >
                             <span
-                              className="block h-full rounded-full bg-[#5b55df] transition-[width]"
-                              style={{ width: `${progress}%` }}
+                              className="block h-full rounded-full transition-[width]"
+                              style={{
+                                backgroundColor: colors.dot,
+                                width: `${progress}%`,
+                              }}
                             />
                           </span>
                           <span className="w-11 text-right text-sm font-semibold text-slate-500 tabular-nums">
@@ -3342,7 +3257,7 @@ function WorkspaceFrame({
   const navigation: Array<{ label: string; view: DashboardView }> = [
     { label: "任务", view: "tasks" },
     { label: "日历", view: "schedule" },
-    { label: "专注", view: "overview" },
+    { label: "手帐", view: "overview" },
   ];
 
   return (

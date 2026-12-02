@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarMonthView } from "@/components/calendar-month-view";
+import { assignmentColors } from "@/features/pacepal/assignment-colors";
 import type { Assignment } from "@/features/pacepal/model";
 
 function assignment(): Assignment {
@@ -291,7 +292,7 @@ describe("calendar month view", () => {
     expect(firstColor).not.toBe(secondColor);
   });
 
-  it("keeps completed tasks clickable and renders them gray with a strike", () => {
+  it("keeps completed tasks clickable and retains their dimmed theme color", () => {
     const item = assignment();
     item.subtasks[0]!.status = "completed";
     const onSelectSubtask = vi.fn();
@@ -306,9 +307,10 @@ describe("calendar month view", () => {
     const completedTask = screen.getByRole("button", {
       name: /任务 1，属于测试项目，第1个子任务，已完成/,
     });
+    const colors = assignmentColors(0);
     expect(completedTask).toHaveStyle({
-      backgroundColor: "#e5e7eb",
-      color: "#64748b",
+      backgroundColor: colors.background,
+      color: colors.text,
     });
     expect(completedTask.querySelector(".line-through")).toHaveTextContent(
       "任务 1",

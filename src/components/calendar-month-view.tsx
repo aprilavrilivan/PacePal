@@ -608,15 +608,9 @@ export function CalendarMonthView({
                                       }
                                     }}
                                     style={{
-                                      backgroundColor: completed
-                                        ? "#e5e7eb"
-                                        : colors.background,
-                                      borderColor: completed
-                                        ? "#cbd5e1"
-                                        : colors.border,
-                                      color: completed
-                                        ? "#64748b"
-                                        : colors.text,
+                                      backgroundColor: colors.background,
+                                      borderColor: colors.border,
+                                      color: colors.text,
                                     }}
                                     tabIndex={isDragged ? -1 : undefined}
                                     title={
@@ -632,9 +626,7 @@ export function CalendarMonthView({
                                         className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-bold text-white shadow-sm"
                                         data-subtask-index={entry.subtaskIndex}
                                         style={{
-                                          backgroundColor: completed
-                                            ? "#94a3b8"
-                                            : colors.dot,
+                                          backgroundColor: colors.dot,
                                         }}
                                       >
                                         {entry.subtaskIndex}
@@ -653,9 +645,7 @@ export function CalendarMonthView({
                                         className="size-1.5 shrink-0 rounded-full"
                                         data-project-color-dot="true"
                                         style={{
-                                          backgroundColor: completed
-                                            ? "#94a3b8"
-                                            : colors.dot,
+                                          backgroundColor: colors.dot,
                                         }}
                                       />
                                       <span className="truncate">

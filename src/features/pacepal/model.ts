@@ -36,10 +36,9 @@ export const focusActionStepSchema = z.object({
 });
 
 export const focusSuggestionSchema = z.object({
-  intention: z.string().trim().min(1).max(500).optional(),
   actionSteps: z.array(z.string().trim().min(1).max(500)).max(8).default([]),
   notesAppend: z.string().trim().min(1).max(4000).optional(),
-  capturesToAdd: z.array(z.string().trim().min(1).max(1000)).max(6).default([]),
+  notesReplacement: z.string().trim().min(1).max(20000).optional(),
 });
 
 export const focusJournalSchema = z.object({

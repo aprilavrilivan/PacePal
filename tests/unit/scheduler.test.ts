@@ -107,6 +107,25 @@ describe("buildSchedule", () => {
     ]);
   });
 
+  it("restores a reopened legacy task even when its old calendar block is missing", () => {
+    const result = buildSchedule(
+      [task("reopened")],
+      "2026-11-25T23:00",
+      new Date("2026-11-20T09:00:00"),
+      [],
+    );
+
+    expect(result.blocks).toEqual([
+      {
+        date: "2026-11-20",
+        id: "block-reopened",
+        locked: false,
+        order: 0,
+        subtaskId: "reopened",
+      },
+    ]);
+  });
+
   it("keeps a manually moved task and schedules every other task once", () => {
     const result = buildSchedule(
       [task("research"), task("outline", ["research"])],
