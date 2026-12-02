@@ -29,8 +29,22 @@ export const focusSessionSchema = z.object({
   durationSeconds: z.number().int().min(0),
 });
 
+export const focusActionStepSchema = z.object({
+  id: z.string().min(1),
+  content: z.string().trim().min(1).max(500),
+  completed: z.boolean().default(false),
+});
+
+export const focusSuggestionSchema = z.object({
+  intention: z.string().trim().min(1).max(500).optional(),
+  actionSteps: z.array(z.string().trim().min(1).max(500)).max(8).default([]),
+  notesAppend: z.string().trim().min(1).max(4000).optional(),
+  capturesToAdd: z.array(z.string().trim().min(1).max(1000)).max(6).default([]),
+});
+
 export const focusJournalSchema = z.object({
   intention: z.string().max(500).default(""),
+  actionSteps: z.array(focusActionStepSchema).max(100).default([]),
   notes: z.string().max(20000).default(""),
   captures: z.array(focusCaptureSchema).max(100).default([]),
   sessions: z.array(focusSessionSchema).max(500).default([]),
@@ -89,6 +103,10 @@ export const chatMessageSchema = z.object({
   createdAt: z.string().min(1),
   errorCode: chatErrorCodeSchema.optional(),
   retryForMessageId: z.string().min(1).optional(),
+  context: z.enum(["assignment", "focus"]).optional(),
+  subtaskId: z.string().min(1).optional(),
+  focusSuggestion: focusSuggestionSchema.optional(),
+  suggestionAppliedAt: z.string().min(1).optional(),
 });
 
 export const assignmentSchema = assignmentInputSchema.extend({
@@ -141,6 +159,8 @@ export const appStateSchema = z
 export type AssignmentInput = z.infer<typeof assignmentInputSchema>;
 export type FocusCapture = z.infer<typeof focusCaptureSchema>;
 export type FocusSession = z.infer<typeof focusSessionSchema>;
+export type FocusActionStep = z.infer<typeof focusActionStepSchema>;
+export type FocusSuggestion = z.infer<typeof focusSuggestionSchema>;
 export type FocusJournal = z.infer<typeof focusJournalSchema>;
 export type Subtask = z.infer<typeof subtaskSchema>;
 export type ScheduleBlock = z.infer<typeof scheduleBlockSchema>;

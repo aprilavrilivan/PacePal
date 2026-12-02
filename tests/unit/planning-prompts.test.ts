@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Assignment, Subtask } from "@/features/pacepal/model";
 import {
+  focusSupportUserPrompt,
   requestedTaskGroupingCount,
   parseTaskSplitTitles,
   requestsTaskCount,
@@ -100,5 +101,41 @@ describe("task count intent", () => {
     ["把任务数量调整一下。", false],
   ])("recognizes %s", (message, expected) => {
     expect(requestsTaskCount(message)).toBe(expected);
+  });
+});
+
+describe("focus assistant context", () => {
+  it("carries project planning and other subtask conversations into the current page", () => {
+    const assignment = splitAssignment();
+    assignment.chatMessages = [
+      {
+        content: "先用地方志建立资料框架。",
+        context: "assignment",
+        createdAt: "2026-11-27T01:00:00.000Z",
+        id: "planning-message",
+        role: "assistant",
+      },
+      {
+        content: "我已经把来源按年代分组了。",
+        context: "focus",
+        createdAt: "2026-11-27T02:00:00.000Z",
+        id: "focus-message",
+        role: "user",
+        subtaskId: "task-1",
+      },
+    ];
+
+    const prompt = focusSupportUserPrompt(
+      assignment,
+      "task-2",
+      "下一步怎么推进？",
+      new Date("2026-11-27T03:00:00.000Z"),
+    );
+
+    expect(prompt).toContain('"title": "Research paper"');
+    expect(prompt).toContain('"id": "task-2"');
+    expect(prompt).toContain('"subtaskId": "task-1"');
+    expect(prompt).toContain("我已经把来源按年代分组了。");
+    expect(prompt).toContain("下一步怎么推进？");
   });
 });

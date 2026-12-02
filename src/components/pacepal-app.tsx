@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { CalendarMonthView } from "@/components/calendar-month-view";
+import { FocusAssistant } from "@/components/focus-assistant";
 import { FocusJournal } from "@/components/focus-journal";
 import { assignmentColors } from "@/features/pacepal/assignment-colors";
 import {
@@ -24,12 +25,14 @@ import {
   type AppState,
   type ChatMessage,
   type FocusJournal as FocusJournalData,
+  type FocusSuggestion,
   type Subtask,
 } from "@/features/pacepal/model";
 import {
   mergeValidatedPlan,
   PlanningClientError,
   requestPlan,
+  requestFocusSupport,
   requestRefinement,
 } from "@/features/pacepal/planning/client";
 import { buildSchedule } from "@/features/pacepal/scheduler";
@@ -158,6 +161,7 @@ function elapsedFocusSeconds(timer: FocusTimerState, now = Date.now()) {
 
 function emptyFocusJournal(): FocusJournalData {
   return {
+    actionSteps: [],
     captures: [],
     intention: "",
     notes: "",
@@ -293,8 +297,10 @@ export function PacePalApp() {
   const [authBusy, setAuthBusy] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [focusChatBusy, setFocusChatBusy] = useState(false);
   const appStateRef = useRef(appState);
   const chatRequestInFlightRef = useRef(false);
+  const focusChatRequestInFlightRef = useRef(false);
   const [taskAdjustmentMode, setTaskAdjustmentMode] =
     useState<TaskAdjustmentMode>("ai");
   const draggedTaskIdRef = useRef<string | null>(null);
@@ -512,6 +518,9 @@ export function PacePalApp() {
     assignments.find((item) => item.id === appState.selectedAssignmentId) ??
     assignments[0] ??
     null;
+  const planningChatMessages =
+    assignment?.chatMessages.filter((message) => message.context !== "focus") ??
+    [];
   const todayKey = currentDateKey();
   const globalSchedule = useMemo(
     () =>
@@ -970,6 +979,44 @@ export function PacePalApp() {
     }));
   }
 
+  function addFocusActionStep(
+    id: string,
+    assignmentId: string,
+    content: string,
+  ) {
+    updateFocusJournal(id, assignmentId, (journal) => ({
+      ...journal,
+      actionSteps: [
+        ...journal.actionSteps,
+        { completed: false, content, id: createId("focus-action") },
+      ].slice(-100),
+    }));
+  }
+
+  function toggleFocusActionStep(
+    id: string,
+    assignmentId: string,
+    actionId: string,
+  ) {
+    updateFocusJournal(id, assignmentId, (journal) => ({
+      ...journal,
+      actionSteps: journal.actionSteps.map((step) =>
+        step.id === actionId ? { ...step, completed: !step.completed } : step,
+      ),
+    }));
+  }
+
+  function removeFocusActionStep(
+    id: string,
+    assignmentId: string,
+    actionId: string,
+  ) {
+    updateFocusJournal(id, assignmentId, (journal) => ({
+      ...journal,
+      actionSteps: journal.actionSteps.filter((step) => step.id !== actionId),
+    }));
+  }
+
   function removeFocusCapture(
     id: string,
     assignmentId: string,
@@ -1392,6 +1439,7 @@ export function PacePalApp() {
     );
     const userMessage: ChatMessage = {
       content: message,
+      context: "assignment",
       createdAt: new Date().toISOString(),
       id: createId("message"),
       role: "user",
@@ -1438,6 +1486,7 @@ export function PacePalApp() {
         assertCurrentPlan();
         const assistantMessage: ChatMessage = {
           content: response.assistantMessage,
+          context: "assignment",
           createdAt: new Date().toISOString(),
           id: createId("message"),
           role: "assistant",
@@ -1483,6 +1532,7 @@ export function PacePalApp() {
       assertCurrentPlan();
       const assistantMessage: ChatMessage = {
         content: response.assistantMessage,
+        context: "assignment",
         createdAt: new Date().toISOString(),
         id: createId("message"),
         role: "assistant",
@@ -1520,6 +1570,7 @@ export function PacePalApp() {
           ...current.chatMessages,
           {
             content: `${failureMessage} 你的计划没有变化。`,
+            context: "assignment",
             createdAt: new Date().toISOString(),
             errorCode: retryable
               ? (errorCode ?? "provider_unavailable")
@@ -1558,6 +1609,206 @@ export function PacePalApp() {
   function submitChat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void sendChatMessage(chatDraft);
+  }
+
+  async function sendFocusChatMessage(
+    assignmentId: string,
+    subtaskId: string,
+    content: string,
+    options: { removeMessageIds?: string[] } = {},
+  ) {
+    const message = content.trim();
+    const targetAssignment = appStateRef.current.assignments.find(
+      (item) => item.id === assignmentId,
+    );
+    if (
+      !targetAssignment ||
+      !message ||
+      focusChatBusy ||
+      focusChatRequestInFlightRef.current
+    ) {
+      return;
+    }
+
+    const removedIds = new Set(options.removeMessageIds ?? []);
+    const previousMessages = targetAssignment.chatMessages.filter(
+      (entry) => !removedIds.has(entry.id),
+    );
+    const userMessage: ChatMessage = {
+      content: message,
+      context: "focus",
+      createdAt: new Date().toISOString(),
+      id: createId("focus-message"),
+      role: "user",
+      subtaskId,
+    };
+
+    focusChatRequestInFlightRef.current = true;
+    setFocusChatBusy(true);
+    updateAssignment(
+      (current) => ({
+        ...current,
+        chatMessages: [
+          ...current.chatMessages.filter((entry) => !removedIds.has(entry.id)),
+          userMessage,
+        ],
+      }),
+      assignmentId,
+    );
+
+    try {
+      const response = await requestFocusSupport(
+        { ...targetAssignment, chatMessages: previousMessages },
+        subtaskId,
+        message,
+      );
+      const currentAssignment = appStateRef.current.assignments.find(
+        (item) => item.id === assignmentId,
+      );
+      if (!currentAssignment?.subtasks.some((task) => task.id === subtaskId)) {
+        return;
+      }
+      updateAssignment(
+        (current) => ({
+          ...current,
+          chatMessages: [
+            ...current.chatMessages,
+            {
+              content: response.assistantMessage,
+              context: "focus",
+              createdAt: new Date().toISOString(),
+              focusSuggestion: response.suggestion ?? undefined,
+              id: createId("focus-message"),
+              role: "assistant",
+              subtaskId,
+            },
+          ],
+        }),
+        assignmentId,
+      );
+    } catch (error) {
+      const retryable = error instanceof PlanningClientError && error.retryable;
+      const errorCode =
+        error instanceof PlanningClientError ? error.code : null;
+      const failureMessage =
+        error instanceof Error
+          ? error.message
+          : "当前 AI 模型不可用，请稍后重试。";
+      updateAssignment(
+        (current) => ({
+          ...current,
+          chatMessages: [
+            ...current.chatMessages,
+            {
+              content: `${failureMessage} 手帐没有变化。`,
+              context: "focus",
+              createdAt: new Date().toISOString(),
+              errorCode: retryable
+                ? (errorCode ?? "provider_unavailable")
+                : undefined,
+              id: createId("focus-message"),
+              retryForMessageId: retryable ? userMessage.id : undefined,
+              role: "assistant",
+              subtaskId,
+            },
+          ],
+        }),
+        assignmentId,
+      );
+    } finally {
+      focusChatRequestInFlightRef.current = false;
+      setFocusChatBusy(false);
+    }
+  }
+
+  function retryFocusChatMessage(
+    assignmentId: string,
+    failureMessage: ChatMessage,
+  ) {
+    if (
+      !failureMessage.errorCode ||
+      !failureMessage.retryForMessageId ||
+      !failureMessage.subtaskId ||
+      focusChatBusy
+    ) {
+      return;
+    }
+    const targetAssignment = appStateRef.current.assignments.find(
+      (item) => item.id === assignmentId,
+    );
+    const originalMessage = targetAssignment?.chatMessages.find(
+      (message) => message.id === failureMessage.retryForMessageId,
+    );
+    if (!originalMessage || originalMessage.role !== "user") return;
+    void sendFocusChatMessage(
+      assignmentId,
+      failureMessage.subtaskId,
+      originalMessage.content,
+      { removeMessageIds: [originalMessage.id, failureMessage.id] },
+    );
+  }
+
+  function applyFocusSuggestion(
+    assignmentId: string,
+    subtaskId: string,
+    messageId: string,
+    suggestion: FocusSuggestion,
+  ) {
+    const now = new Date().toISOString();
+    updateAssignment((current) => {
+      const sourceMessage = current.chatMessages.find(
+        (message) => message.id === messageId,
+      );
+      if (!sourceMessage || sourceMessage.suggestionAppliedAt) return current;
+      return {
+        ...current,
+        chatMessages: current.chatMessages.map((message) =>
+          message.id === messageId
+            ? { ...message, suggestionAppliedAt: now }
+            : message,
+        ),
+        subtasks: current.subtasks.map((task) => {
+          if (task.id !== subtaskId) return task;
+          const journal = task.focusJournal ?? emptyFocusJournal();
+          const existingSteps = new Set(
+            journal.actionSteps.map((step) =>
+              step.content.trim().toLowerCase(),
+            ),
+          );
+          const addedSteps = suggestion.actionSteps
+            .filter(
+              (content) => !existingSteps.has(content.trim().toLowerCase()),
+            )
+            .map((content) => ({
+              completed: false,
+              content,
+              id: createId("focus-action"),
+            }));
+          const addedCaptures = suggestion.capturesToAdd.map((content) => ({
+            content,
+            createdAt: now,
+            id: createId("focus-capture"),
+          }));
+          const notes = suggestion.notesAppend
+            ? [journal.notes.trim(), suggestion.notesAppend]
+                .filter(Boolean)
+                .join("\n\n")
+                .slice(0, 20000)
+            : journal.notes;
+          return {
+            ...task,
+            focusJournal: {
+              ...journal,
+              actionSteps: [...journal.actionSteps, ...addedSteps].slice(-100),
+              captures: [...journal.captures, ...addedCaptures].slice(-100),
+              intention: suggestion.intention ?? journal.intention,
+              notes,
+              updatedAt: now,
+            },
+          };
+        }),
+      };
+    }, assignmentId);
   }
 
   function deleteAssignment() {
@@ -2065,6 +2316,16 @@ export function PacePalApp() {
     ? elapsedFocusSeconds(activeFocusTimer, clockTick)
     : 0;
   const focusedJournal = focusedSubtask?.focusJournal ?? emptyFocusJournal();
+  const focusedTaskIndex = focusedAssignment
+    ? focusedAssignment.subtasks.findIndex(
+        (task) => task.id === focusedSubtask?.id,
+      )
+    : -1;
+  const focusedChatMessages =
+    focusedAssignment?.chatMessages.filter(
+      (message) =>
+        message.context === "focus" && message.subtaskId === focusedSubtask?.id,
+    ) ?? [];
   const focusTimerRunning =
     focusedSubtask?.status === "in_progress" &&
     Boolean(activeFocusTimer?.startedAt);
@@ -2141,57 +2402,128 @@ export function PacePalApp() {
         {dashboardView === "overview" ? (
           <section className="space-y-5">
             {focusedSubtask && focusedAssignment ? (
-              <FocusJournal
-                assignmentTitle={focusedAssignment.title}
-                elapsedSeconds={focusedElapsedSeconds}
-                isRunning={focusTimerRunning}
-                journal={focusedJournal}
-                key={`${focusedAssignment.id}:${focusedSubtask.id}`}
-                onAddCapture={(content) =>
-                  addFocusCapture(
-                    focusedSubtask.id,
-                    focusedAssignment.id,
-                    content,
-                  )
-                }
-                onBack={() => setDashboardView("schedule")}
-                onComplete={() =>
-                  completeFocusTask(focusedSubtask.id, focusedAssignment.id)
-                }
-                onIntentionChange={(value) =>
-                  updateFocusJournal(
-                    focusedSubtask.id,
-                    focusedAssignment.id,
-                    (journal) => ({ ...journal, intention: value }),
-                  )
-                }
-                onNotesChange={(value) =>
-                  updateFocusJournal(
-                    focusedSubtask.id,
-                    focusedAssignment.id,
-                    (journal) => ({ ...journal, notes: value }),
-                  )
-                }
-                onRemoveCapture={(captureId) =>
-                  removeFocusCapture(
-                    focusedSubtask.id,
-                    focusedAssignment.id,
-                    captureId,
-                  )
-                }
-                onReopen={() =>
-                  reopenFocusTask(focusedSubtask.id, focusedAssignment.id)
-                }
-                onSplitBlocked={() =>
-                  splitBlockedTask(focusedSubtask.id, focusedAssignment.id)
-                }
-                onToggleTimer={() =>
-                  focusTimerRunning
-                    ? pauseFocusTask(focusedSubtask.id, focusedAssignment.id)
-                    : startFocusTask(focusedSubtask.id, focusedAssignment.id)
-                }
-                task={focusedSubtask}
-              />
+              <>
+                <FocusJournal
+                  assignmentTitle={focusedAssignment.title}
+                  elapsedSeconds={focusedElapsedSeconds}
+                  isRunning={focusTimerRunning}
+                  journal={focusedJournal}
+                  key={`${focusedAssignment.id}:${focusedSubtask.id}`}
+                  onAddActionStep={(content) =>
+                    addFocusActionStep(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      content,
+                    )
+                  }
+                  onAddCapture={(content) =>
+                    addFocusCapture(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      content,
+                    )
+                  }
+                  onBack={() => setDashboardView("schedule")}
+                  onComplete={() =>
+                    completeFocusTask(focusedSubtask.id, focusedAssignment.id)
+                  }
+                  onIntentionChange={(value) =>
+                    updateFocusJournal(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      (journal) => ({ ...journal, intention: value }),
+                    )
+                  }
+                  onNext={
+                    focusedTaskIndex < focusedAssignment.subtasks.length - 1
+                      ? () =>
+                          setFocusedTask({
+                            assignmentId: focusedAssignment.id,
+                            subtaskId:
+                              focusedAssignment.subtasks[focusedTaskIndex + 1]!
+                                .id,
+                          })
+                      : null
+                  }
+                  onNotesChange={(value) =>
+                    updateFocusJournal(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      (journal) => ({ ...journal, notes: value }),
+                    )
+                  }
+                  onPrevious={
+                    focusedTaskIndex > 0
+                      ? () =>
+                          setFocusedTask({
+                            assignmentId: focusedAssignment.id,
+                            subtaskId:
+                              focusedAssignment.subtasks[focusedTaskIndex - 1]!
+                                .id,
+                          })
+                      : null
+                  }
+                  onRemoveActionStep={(actionId) =>
+                    removeFocusActionStep(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      actionId,
+                    )
+                  }
+                  onRemoveCapture={(captureId) =>
+                    removeFocusCapture(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      captureId,
+                    )
+                  }
+                  onReopen={() =>
+                    reopenFocusTask(focusedSubtask.id, focusedAssignment.id)
+                  }
+                  onSplitBlocked={() =>
+                    splitBlockedTask(focusedSubtask.id, focusedAssignment.id)
+                  }
+                  onToggleActionStep={(actionId) =>
+                    toggleFocusActionStep(
+                      focusedSubtask.id,
+                      focusedAssignment.id,
+                      actionId,
+                    )
+                  }
+                  onToggleTimer={() =>
+                    focusTimerRunning
+                      ? pauseFocusTask(focusedSubtask.id, focusedAssignment.id)
+                      : startFocusTask(focusedSubtask.id, focusedAssignment.id)
+                  }
+                  pageCount={focusedAssignment.subtasks.length}
+                  pageIndex={focusedTaskIndex}
+                  task={focusedSubtask}
+                />
+                <FocusAssistant
+                  assignmentTitle={focusedAssignment.title}
+                  busy={focusChatBusy}
+                  messages={focusedChatMessages}
+                  onApplySuggestion={(messageId, suggestion) =>
+                    applyFocusSuggestion(
+                      focusedAssignment.id,
+                      focusedSubtask.id,
+                      messageId,
+                      suggestion,
+                    )
+                  }
+                  onRetry={(message) =>
+                    retryFocusChatMessage(focusedAssignment.id, message)
+                  }
+                  onSend={(message) =>
+                    void sendFocusChatMessage(
+                      focusedAssignment.id,
+                      focusedSubtask.id,
+                      message,
+                    )
+                  }
+                  task={focusedSubtask}
+                />
+              </>
             ) : (
               <section className={`${surfaceClassName} overflow-hidden`}>
                 <div className="min-h-[26rem] p-8 sm:p-10">
@@ -2865,14 +3197,14 @@ export function PacePalApp() {
                     aria-live="polite"
                     className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[radial-gradient(circle_at_top_right,rgba(199,210,254,0.24),transparent_22rem),linear-gradient(145deg,rgba(248,250,252,0.88),rgba(244,244,255,0.76))] px-5 py-6 sm:px-6"
                   >
-                    {assignment.chatMessages.length === 0 ? (
+                    {planningChatMessages.length === 0 ? (
                       <div className="max-w-[88%] rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 leading-7 text-slate-700 shadow-sm">
                         {assignment.subtasks.length === 0
                           ? "先告诉我这个项目需要交付什么、主要要求和你已经知道的信息。我会生成初步任务拆解；如果信息还不够，我会先问你一个关键问题。"
                           : "告诉我哪里需要调整，我会更新任务和后续安排。"}
                       </div>
                     ) : null}
-                    {assignment.chatMessages.map((message) => (
+                    {planningChatMessages.map((message) => (
                       <div
                         className={`flex ${
                           message.role === "user"

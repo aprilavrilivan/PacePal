@@ -516,6 +516,50 @@ test("keeps multiple assignments and lets the user switch between them", async (
 test("opens a calendar task in focus without automatic task selection or advancement", async ({
   page,
 }) => {
+  const focusRequests: Array<{
+    assignment: {
+      chatMessages: Array<{
+        content: string;
+        context?: string;
+        subtaskId?: string;
+      }>;
+    };
+    message: string;
+    subtaskId: string;
+  }> = [];
+  await page.route("**/api/focus", async (route) => {
+    const request = route
+      .request()
+      .postDataJSON() as (typeof focusRequests)[number];
+    focusRequests.push(request);
+    await route.fulfill({
+      body: JSON.stringify({
+        assistantMessage:
+          request.subtaskId === "fin-1"
+            ? "先把资料按来源分组，再提炼可以直接使用的结论。"
+            : "可以沿用前一页的资料分组，先搭草稿骨架。",
+        model: "deepseek/deepseek-v4.1-flash-1017",
+        suggestion:
+          request.subtaskId === "fin-1"
+            ? {
+                actionSteps: ["按来源整理资料", "提炼三条核心结论"],
+                capturesToAdd: ["稍后统一引文格式"],
+                intention: "完成资料分组与三条结论",
+                notesAppend: "AI 建议：先分组，再提炼结论。",
+              }
+            : null,
+        usage: {
+          cacheReadTokens: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          reasoningTokens: 0,
+          totalTokens: 0,
+        },
+      }),
+      contentType: "application/json",
+      status: 200,
+    });
+  });
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "开始新的任务计划" }),
@@ -618,11 +662,112 @@ test("opens a calendar task in focus without automatic task selection or advance
     "已计时 0小时0分0秒",
   );
   await expect(page.getByRole("button", { name: "开始" })).toBeVisible();
+  await expect(page.getByText("2 / 4", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "下一页子任务" }).click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "上一页子任务" }).click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
+  ).toBeVisible();
   await page.getByLabel("本轮落点").fill("整理出三条可引用的资料结论");
   await page.getByLabel("随手记").fill("先核对资料出处，再整理结论。");
   await page.getByLabel("添加稍后处理").fill("确认图表版权");
   await page.getByRole("button", { exact: true, name: "添加" }).click();
   await expect(page.getByText("确认图表版权", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "打开专注 AI" }).click();
+  const focusAssistant = page.getByRole("complementary", {
+    name: "专注 AI 助手",
+  });
+  await expect(focusAssistant).toBeVisible();
+  const initialAssistantBounds = await focusAssistant.boundingBox();
+  const resizeHandle = focusAssistant.getByRole("button", {
+    name: "调整 AI 窗口大小",
+  });
+  const resizeBounds = await resizeHandle.boundingBox();
+  expect(initialAssistantBounds).not.toBeNull();
+  expect(resizeBounds).not.toBeNull();
+  await page.mouse.move(
+    resizeBounds!.x + resizeBounds!.width / 2,
+    resizeBounds!.y + resizeBounds!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(resizeBounds!.x - 40, resizeBounds!.y - 50, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await focusAssistant.boundingBox())?.width)
+    .toBeLessThan(initialAssistantBounds!.width);
+
+  const assistantBeforeDrag = await focusAssistant.boundingBox();
+  const dragHandle = focusAssistant.getByTitle("拖动 AI 窗口");
+  const dragBounds = await dragHandle.boundingBox();
+  expect(assistantBeforeDrag).not.toBeNull();
+  expect(dragBounds).not.toBeNull();
+  await page.mouse.move(dragBounds!.x + 120, dragBounds!.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(dragBounds!.x + 150, dragBounds!.y + 45, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await focusAssistant.boundingBox())?.x)
+    .toBeGreaterThan(assistantBeforeDrag!.x);
+
+  await focusAssistant
+    .getByLabel("给专注 AI 的消息")
+    .fill("帮我把资料整理拆成行动步骤");
+  await focusAssistant.getByRole("button", { name: "发送给专注 AI" }).click();
+  await expect(
+    focusAssistant.getByText("先把资料按来源分组，再提炼可以直接使用的结论。"),
+  ).toBeVisible();
+  await expect(page.getByText("按来源整理资料", { exact: true })).toHaveCount(
+    0,
+  );
+  await focusAssistant.getByRole("button", { name: "应用到手帐" }).click();
+  await expect(page.getByText("按来源整理资料", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("本轮落点")).toHaveValue(
+    "完成资料分组与三条结论",
+  );
+  await expect(page.getByLabel("随手记")).toHaveValue(
+    /AI 建议：先分组，再提炼结论。/,
+  );
+  await expect(
+    page.getByText("稍后统一引文格式", { exact: true }),
+  ).toBeVisible();
+  await focusAssistant.getByRole("button", { name: "折叠专注 AI" }).click();
+  await expect(focusAssistant).toBeHidden();
+
+  await page.getByRole("button", { name: "下一页子任务" }).click();
+  await page.getByRole("button", { name: "打开专注 AI" }).click();
+  const nextTaskAssistant = page.getByRole("complementary", {
+    name: "专注 AI 助手",
+  });
+  await expect(
+    nextTaskAssistant.getByText(
+      "先把资料按来源分组，再提炼可以直接使用的结论。",
+    ),
+  ).toHaveCount(0);
+  await nextTaskAssistant
+    .getByLabel("给专注 AI 的消息")
+    .fill("沿用刚才的思路，下一步怎么做？");
+  await nextTaskAssistant
+    .getByRole("button", { name: "发送给专注 AI" })
+    .click();
+  await expect(
+    nextTaskAssistant.getByText("可以沿用前一页的资料分组，先搭草稿骨架。"),
+  ).toBeVisible();
+  await expect.poll(() => focusRequests.length).toBe(2);
+  expect(
+    focusRequests[1]!.assignment.chatMessages.some(
+      (message) =>
+        message.subtaskId === "fin-1" &&
+        message.content === "先把资料按来源分组，再提炼可以直接使用的结论。",
+    ),
+  ).toBe(true);
+  await nextTaskAssistant.getByRole("button", { name: "折叠专注 AI" }).click();
+  await page.getByRole("button", { name: "上一页子任务" }).click();
 
   await page.getByRole("button", { name: "展开今日计划" }).click();
   const todayPlanProjectColors = await page
@@ -683,10 +828,10 @@ test("opens a calendar task in focus without automatic task selection or advance
     page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
   ).toBeVisible();
   await expect(page.getByLabel("本轮落点")).toHaveValue(
-    "整理出三条可引用的资料结论",
+    "完成资料分组与三条结论",
   );
   await expect(page.getByLabel("随手记")).toHaveValue(
-    "先核对资料出处，再整理结论。",
+    /先核对资料出处，再整理结论。[\s\S]*AI 建议：先分组，再提炼结论。/,
   );
   await expect(page.getByText("确认图表版权", { exact: true })).toBeVisible();
   await page

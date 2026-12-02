@@ -6,9 +6,12 @@ import {
 } from "@/features/pacepal/model";
 import {
   planApiResponseSchema,
+  focusSupportApiResponseSchema,
+  focusSupportRequestSchema,
   refinementApiResponseSchema,
   refinementRequestSchema,
   type PlanApiResponse,
+  type FocusSupportApiResponse,
   type RefinementApiResponse,
 } from "@/features/pacepal/planning/contracts";
 
@@ -96,6 +99,21 @@ export async function requestRefinement(
   const response = await postPlanningRequest("/api/refine", input);
   if (!response.ok) throw await planningError(response);
   return refinementApiResponseSchema.parse(await response.json());
+}
+
+export async function requestFocusSupport(
+  assignment: Assignment,
+  subtaskId: string,
+  message: string,
+): Promise<FocusSupportApiResponse> {
+  const input = focusSupportRequestSchema.parse({
+    assignment,
+    subtaskId,
+    message,
+  });
+  const response = await postPlanningRequest("/api/focus", input);
+  if (!response.ok) throw await planningError(response);
+  return focusSupportApiResponseSchema.parse(await response.json());
 }
 
 export function mergeValidatedPlan(

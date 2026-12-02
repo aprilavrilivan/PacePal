@@ -262,6 +262,8 @@ export function refinementUserPrompt(
       .slice(-12)
       .map((entry) => ({
         role: entry.role,
+        context: entry.context ?? "assignment",
+        subtaskId: entry.subtaskId ?? null,
         content: entry.content.slice(0, 2000),
       })),
     latestUserMessage: message,
@@ -278,4 +280,73 @@ export function refinementUserPrompt(
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+export function focusSupportSystemPrompt() {
+  return `${sharedRules}
+
+You are PacePal's focus companion inside one project notebook.
+- Help the user think, find ideas, resolve a blocker, or turn the current subtask into concrete next actions.
+- You can see planning and focus conversations from the whole project. Use that shared memory, while keeping the current subtask as the immediate subject.
+- Keep assistantMessage concise and useful. Do not add filler, headings for their own sake, or claim that anything was saved.
+- A suggestion is an optional, explicit patch the user may apply to the current subtask journal. Return null for pure conversation or when no journal update is useful.
+- Never repeat existing journal content. Preserve the user's words: notesAppend must add new information rather than rewrite existing notes.
+- actionSteps must be 2-8 short, ordered, executable actions. capturesToAdd is only for tangential items that should be handled later.
+- Use intention for one clear outcome for this focus session, not a broad project goal.
+- Do not alter task status, the project plan, dependencies, schedule, or completion state.
+- Respond in the user's language.
+`;
+}
+
+export function focusSupportUserPrompt(
+  assignment: Assignment,
+  subtaskId: string,
+  message: string,
+  now = new Date(),
+) {
+  const currentTask = assignment.subtasks.find((task) => task.id === subtaskId);
+  const context = {
+    project: {
+      title: assignment.title,
+      requirements: assignment.requirements,
+      deliverable: assignment.deliverable,
+      deadline: assignment.deadline,
+      planningSummary: assignment.planningSummary ?? null,
+    },
+    tasks: assignment.subtasks.map((task, index) => ({
+      index: index + 1,
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      completionCriteria: task.completionCriteria,
+      status: task.status,
+    })),
+    currentTask: currentTask
+      ? {
+          id: currentTask.id,
+          title: currentTask.title,
+          description: currentTask.description,
+          completionCriteria: currentTask.completionCriteria,
+          status: currentTask.status,
+          journal: currentTask.focusJournal ?? null,
+        }
+      : null,
+    projectConversation: assignment.chatMessages
+      .filter((entry) => !entry.errorCode)
+      .slice(-24)
+      .map((entry) => ({
+        role: entry.role,
+        context: entry.context ?? "assignment",
+        subtaskId: entry.subtaskId ?? null,
+        content: entry.content.slice(0, 2000),
+      })),
+    latestUserMessage: message,
+  };
+
+  return [
+    "PROMPT_VERSION: pacepal-focus-v1",
+    `CURRENT_TIME_UTC: ${now.toISOString()}`,
+    "USER_DATA:",
+    JSON.stringify(context, null, 2),
+  ].join("\n");
 }

@@ -5,10 +5,12 @@ import { gateway, generateText, type LanguageModelUsage, Output } from "ai";
 import type { Assignment, AssignmentInput } from "@/features/pacepal/model";
 import {
   initialPlanDecisionSchema,
+  focusSupportDecisionSchema,
   refinementDecisionSchema,
   taskGroupingProposalSchema,
   taskSplitProposalSchema,
   type InitialPlanDecision,
+  type FocusSupportDecision,
   type ModelUsage,
   type RefinementDecision,
 } from "@/features/pacepal/planning/contracts";
@@ -29,6 +31,8 @@ import {
 import {
   initialPlanSystemPrompt,
   initialPlanUserPrompt,
+  focusSupportSystemPrompt,
+  focusSupportUserPrompt,
   parseTaskSplitTitles,
   refinementSystemPrompt,
   refinementUserPrompt,
@@ -440,6 +444,44 @@ export async function generateLiveRefinement(
       };
     },
     validate: (value) => decisionValidationError(value, assignment),
+  });
+
+  return {
+    decision: result.value,
+    model: planningModel,
+    usage: result.usage,
+  };
+}
+
+export async function generateLiveFocusSupport(
+  assignment: Assignment,
+  subtaskId: string,
+  message: string,
+): Promise<{
+  decision: FocusSupportDecision;
+  model: string;
+  usage: ModelUsage;
+}> {
+  const result = await runPlanningCall({
+    generate: async (abortSignal) => {
+      const response = await generateText({
+        abortSignal,
+        maxOutputTokens: 5000,
+        maxRetries: 0,
+        model: gateway(planningModel),
+        output: Output.object({
+          description:
+            "A concise focus coaching reply with an optional journal suggestion the user can explicitly apply.",
+          name: "pacepal_focus_support",
+          schema: focusSupportDecisionSchema,
+        }),
+        reasoning: "low",
+        system: focusSupportSystemPrompt(),
+        prompt: focusSupportUserPrompt(assignment, subtaskId, message),
+      });
+      return { usage: response.usage, value: response.output };
+    },
+    validate: () => "",
   });
 
   return {

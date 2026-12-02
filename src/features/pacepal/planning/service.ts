@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Assignment, AssignmentInput } from "@/features/pacepal/model";
 import type {
+  FocusSupportApiResponse,
   PlanApiResponse,
   RefinementApiResponse,
   RefinementDecision,
@@ -12,9 +13,24 @@ import {
   snapshotPlan,
 } from "@/features/pacepal/planning/engine";
 import {
+  generateLiveFocusSupport,
   generateLiveInitialPlan,
   generateLiveRefinement,
 } from "@/features/pacepal/planning/live-model";
+
+export async function supportFocusedTask(
+  assignment: Assignment,
+  subtaskId: string,
+  message: string,
+): Promise<FocusSupportApiResponse> {
+  const result = await generateLiveFocusSupport(assignment, subtaskId, message);
+  return {
+    model: result.model,
+    usage: result.usage,
+    assistantMessage: result.decision.assistantMessage,
+    suggestion: result.decision.suggestion,
+  };
+}
 
 export async function createTaskPlan(
   assignment: AssignmentInput,

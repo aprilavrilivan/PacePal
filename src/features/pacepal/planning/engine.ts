@@ -65,6 +65,17 @@ function mergeFocusJournals(tasks: Subtask[]): FocusJournal | undefined {
   if (journals.length === 0) return undefined;
 
   return {
+    actionSteps: journals
+      .flatMap((journal) => journal.actionSteps)
+      .filter(
+        (step, index, values) =>
+          values.findIndex(
+            (candidate) =>
+              candidate.content.trim().toLowerCase() ===
+              step.content.trim().toLowerCase(),
+          ) === index,
+      )
+      .slice(-100),
     captures: journals.flatMap((journal) => journal.captures).slice(-100),
     intention:
       journals.find((journal) => journal.intention.trim())?.intention ?? "",

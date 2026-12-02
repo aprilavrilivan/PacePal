@@ -211,6 +211,7 @@ describe("atomic plan operations", () => {
     target.status = "in_progress";
     target.actualMinutes = 15;
     target.focusJournal = {
+      actionSteps: [],
       captures: [],
       intention: "Choose one viable approach",
       notes: "Compare the two strongest options.",

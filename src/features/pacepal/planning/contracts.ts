@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   assignmentInputSchema,
   assignmentSchema,
+  focusSuggestionSchema,
   planChangeSchema,
   subtaskSchema,
   subtaskStatusSchema,
@@ -142,6 +143,18 @@ export const refinementRequestSchema = z.object({
   message: z.string().trim().min(1).max(6000),
 });
 
+export const focusSupportDecisionSchema = z.object({
+  language: planningLanguageSchema,
+  assistantMessage: z.string().trim().min(1).max(4000),
+  suggestion: focusSuggestionSchema.nullable(),
+});
+
+export const focusSupportRequestSchema = z.object({
+  assignment: assignmentSchema,
+  subtaskId: z.string().trim().min(1),
+  message: z.string().trim().min(1).max(6000),
+});
+
 export const planSnapshotSchema = z.object({
   title: z.string().trim().min(1),
   requirements: z.string().trim().max(12000),
@@ -200,14 +213,25 @@ export const refinementApiResponseSchema = z.object({
   plan: planSnapshotSchema,
 });
 
+export const focusSupportApiResponseSchema = z.object({
+  model: z.string().min(1),
+  usage: modelUsageSchema,
+  assistantMessage: z.string().trim().min(1),
+  suggestion: focusSuggestionSchema.nullable(),
+});
+
 export type DraftTask = z.infer<typeof draftTaskSchema>;
 export type DraftPhase = z.infer<typeof draftPhaseSchema>;
 export type InitialPlanDecision = z.infer<typeof initialPlanDecisionSchema>;
 export type PlanOperation = z.infer<typeof planOperationSchema>;
 export type RefinementDecision = z.infer<typeof refinementDecisionSchema>;
+export type FocusSupportDecision = z.infer<typeof focusSupportDecisionSchema>;
 export type TaskGroupingProposal = z.infer<typeof taskGroupingProposalSchema>;
 export type TaskSplitProposal = z.infer<typeof taskSplitProposalSchema>;
 export type PlanSnapshot = z.infer<typeof planSnapshotSchema>;
 export type ModelUsage = z.infer<typeof modelUsageSchema>;
 export type PlanApiResponse = z.infer<typeof planApiResponseSchema>;
 export type RefinementApiResponse = z.infer<typeof refinementApiResponseSchema>;
+export type FocusSupportApiResponse = z.infer<
+  typeof focusSupportApiResponseSchema
+>;
