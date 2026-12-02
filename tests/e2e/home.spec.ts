@@ -801,6 +801,11 @@ test("opens a calendar task in focus without automatic task selection or advance
   await expect(
     page.getByRole("button", { exact: true, name: "恢复未完成" }),
   ).toBeVisible();
+  const completedTimerLabel = await page
+    .getByRole("timer")
+    .getAttribute("aria-label");
+  expect(completedTimerLabel).toMatch(/已计时 0小时0分[12]秒/);
+  await expect(page.getByText("倒计时", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "← 日历" }).click();
   await expect(
     page.getByRole("heading", { exact: true, name: "日历" }),
@@ -835,12 +840,16 @@ test("opens a calendar task in focus without automatic task selection or advance
   await expect(page.getByLabel("随手记")).toHaveValue(
     /先核对资料出处，再整理结论。[\s\S]*AI 建议：先分组，再提炼结论。/,
   );
+  await expect(page.getByRole("timer")).toHaveAttribute(
+    "aria-label",
+    completedTimerLabel!,
+  );
   await page
     .getByLabel("随手记")
     .fill("资料结论已经整理完成，图表版权仍需确认。");
   await page.getByRole("button", { exact: true, name: "恢复未完成" }).click();
   await expect(
-    page.getByRole("button", { exact: true, name: "开始" }),
+    page.getByRole("button", { exact: true, name: "继续" }),
   ).toBeVisible();
   await page.getByRole("button", { exact: true, name: "← 日历" }).click();
   await expect(

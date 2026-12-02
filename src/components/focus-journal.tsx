@@ -252,10 +252,7 @@ export function FocusJournal({
 
       <article className="focus-journal-page focus-journal-page-right flex min-h-[42rem] flex-col gap-6 px-7 pt-20 pb-9 sm:px-10 lg:min-h-[44rem] lg:px-12 lg:pt-20">
         <section className="rounded-[1.65rem] border border-[#3d354f]/20 bg-[radial-gradient(circle_at_top_right,rgba(198,181,235,0.22),transparent_16rem),linear-gradient(145deg,#302c3d,#1e1c28)] p-5 text-white shadow-[0_18px_38px_rgba(48,39,65,0.2),inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <p className="font-serif text-xl font-semibold text-white">
-              倒计时
-            </p>
+          <div className="mb-4 flex items-center justify-end gap-3">
             <div className="flex items-center gap-2">
               {completed ? (
                 <button

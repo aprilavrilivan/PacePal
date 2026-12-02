@@ -159,6 +159,15 @@ function elapsedFocusSeconds(timer: FocusTimerState, now = Date.now()) {
   );
 }
 
+function recordedFocusSeconds(task: Subtask | undefined) {
+  return (
+    task?.focusJournal?.sessions.reduce(
+      (total, session) => total + session.durationSeconds,
+      0,
+    ) ?? 0
+  );
+}
+
 function emptyFocusJournal(): FocusJournalData {
   return {
     actionSteps: [],
@@ -934,13 +943,20 @@ export function PacePalApp() {
 
   function startFocusTask(id: string, assignmentId: string) {
     const now = new Date();
+    const storedSeconds = recordedFocusSeconds(
+      appStateRef.current.assignments
+        .find((item) => item.id === assignmentId)
+        ?.subtasks.find((subtask) => subtask.id === id),
+    );
     setFocusTimer((current) => {
       const sameTask =
         current?.assignmentId === assignmentId && current.subtaskId === id;
       return {
         assignmentId,
         elapsedSeconds:
-          sameTask && current ? elapsedFocusSeconds(current, now.getTime()) : 0,
+          sameTask && current
+            ? elapsedFocusSeconds(current, now.getTime())
+            : storedSeconds,
         startedAt: now.toISOString(),
         subtaskId: id,
       };
@@ -2242,7 +2258,7 @@ export function PacePalApp() {
       : null;
   const focusedElapsedSeconds = activeFocusTimer
     ? elapsedFocusSeconds(activeFocusTimer, clockTick)
-    : 0;
+    : recordedFocusSeconds(focusedSubtask);
   const focusedJournal = focusedSubtask?.focusJournal ?? emptyFocusJournal();
   const focusedTaskIndex = focusedAssignment
     ? focusedAssignment.subtasks.findIndex(
@@ -2344,7 +2360,21 @@ export function PacePalApp() {
                   }
                   onBack={() => setDashboardView("schedule")}
                   onComplete={() => {
-                    setFocusTimer(null);
+                    const now = new Date();
+                    setClockTick(now.getTime());
+                    setFocusTimer((current) =>
+                      current?.assignmentId === focusedAssignment.id &&
+                      current.subtaskId === focusedSubtask.id
+                        ? {
+                            ...current,
+                            elapsedSeconds: elapsedFocusSeconds(
+                              current,
+                              now.getTime(),
+                            ),
+                            startedAt: null,
+                          }
+                        : current,
+                    );
                     toggleCompleted(focusedSubtask.id, focusedAssignment.id);
                   }}
                   onNext={
