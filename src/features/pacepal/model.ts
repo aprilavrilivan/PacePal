@@ -16,6 +16,27 @@ export const assignmentInputSchema = z.object({
   deadline: z.string().min(1),
 });
 
+export const focusCaptureSchema = z.object({
+  id: z.string().min(1),
+  content: z.string().trim().min(1).max(1000),
+  createdAt: z.string().min(1),
+});
+
+export const focusSessionSchema = z.object({
+  id: z.string().min(1),
+  startedAt: z.string().min(1),
+  endedAt: z.string().min(1),
+  durationSeconds: z.number().int().min(0),
+});
+
+export const focusJournalSchema = z.object({
+  intention: z.string().max(500).default(""),
+  notes: z.string().max(20000).default(""),
+  captures: z.array(focusCaptureSchema).max(100).default([]),
+  sessions: z.array(focusSessionSchema).max(500).default([]),
+  updatedAt: z.string().min(1),
+});
+
 export const subtaskSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1),
@@ -27,6 +48,7 @@ export const subtaskSchema = z.object({
   activeSince: z.string().nullable().default(null),
   postponedUntil: z.string().nullable().default(null),
   phase: z.string().trim().min(1).optional(),
+  focusJournal: focusJournalSchema.optional(),
 });
 
 export const planChangeSchema = z.object({
@@ -117,6 +139,9 @@ export const appStateSchema = z
   });
 
 export type AssignmentInput = z.infer<typeof assignmentInputSchema>;
+export type FocusCapture = z.infer<typeof focusCaptureSchema>;
+export type FocusSession = z.infer<typeof focusSessionSchema>;
+export type FocusJournal = z.infer<typeof focusJournalSchema>;
 export type Subtask = z.infer<typeof subtaskSchema>;
 export type ScheduleBlock = z.infer<typeof scheduleBlockSchema>;
 export type CheckIn = z.infer<typeof checkInSchema>;

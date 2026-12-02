@@ -559,7 +559,7 @@ export function CalendarMonthView({
                                   ) : null}
                                   <button
                                     aria-hidden={isDragged || undefined}
-                                    aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务`}
+                                    aria-label={`${entry.subtaskTitle}，属于${entry.assignmentTitle}，第${entry.subtaskIndex}个子任务${completed ? "，已完成" : ""}`}
                                     className={`block max-h-20 w-full overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] transition-[transform,box-shadow,filter,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(51,65,85,0.12)] hover:brightness-[0.98] focus:ring-2 focus:ring-violet-500/30 focus:outline-none ${
                                       completed
                                         ? "cursor-pointer opacity-55"
@@ -608,12 +608,22 @@ export function CalendarMonthView({
                                       }
                                     }}
                                     style={{
-                                      backgroundColor: colors.background,
-                                      borderColor: colors.border,
-                                      color: colors.text,
+                                      backgroundColor: completed
+                                        ? "#e5e7eb"
+                                        : colors.background,
+                                      borderColor: completed
+                                        ? "#cbd5e1"
+                                        : colors.border,
+                                      color: completed
+                                        ? "#64748b"
+                                        : colors.text,
                                     }}
                                     tabIndex={isDragged ? -1 : undefined}
-                                    title={`第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle}；拖动可改期或调整顺序`}
+                                    title={
+                                      completed
+                                        ? `已完成 · ${entry.subtaskTitle} · 点击查看手帐`
+                                        : `第 ${entry.subtaskIndex} 项 · ${entry.subtaskTitle} · ${entry.assignmentTitle}；拖动可改期或调整顺序`
+                                    }
                                     type="button"
                                   >
                                     <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
@@ -621,7 +631,11 @@ export function CalendarMonthView({
                                         aria-hidden="true"
                                         className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-bold text-white shadow-sm"
                                         data-subtask-index={entry.subtaskIndex}
-                                        style={{ backgroundColor: colors.dot }}
+                                        style={{
+                                          backgroundColor: completed
+                                            ? "#94a3b8"
+                                            : colors.dot,
+                                        }}
                                       >
                                         {entry.subtaskIndex}
                                       </span>
@@ -638,7 +652,11 @@ export function CalendarMonthView({
                                         aria-hidden="true"
                                         className="size-1.5 shrink-0 rounded-full"
                                         data-project-color-dot="true"
-                                        style={{ backgroundColor: colors.dot }}
+                                        style={{
+                                          backgroundColor: completed
+                                            ? "#94a3b8"
+                                            : colors.dot,
+                                        }}
                                       />
                                       <span className="truncate">
                                         {entry.assignmentTitle}

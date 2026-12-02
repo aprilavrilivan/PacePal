@@ -80,6 +80,33 @@ describe("buildSchedule", () => {
     expect(result.blocks).toHaveLength(0);
   });
 
+  it("keeps an existing calendar block when its task is completed", () => {
+    const result = buildSchedule(
+      [{ ...task("done"), status: "completed" }],
+      "2026-11-25T23:00",
+      new Date("2026-11-20T09:00:00"),
+      [
+        {
+          date: "2026-11-22",
+          id: "done-block",
+          locked: false,
+          order: 2,
+          subtaskId: "done",
+        },
+      ],
+    );
+
+    expect(result.blocks).toEqual([
+      {
+        date: "2026-11-22",
+        id: "done-block",
+        locked: false,
+        order: 2,
+        subtaskId: "done",
+      },
+    ]);
+  });
+
   it("keeps a manually moved task and schedules every other task once", () => {
     const result = buildSchedule(
       [task("research"), task("outline", ["research"])],

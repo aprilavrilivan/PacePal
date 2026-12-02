@@ -291,6 +291,33 @@ describe("calendar month view", () => {
     expect(firstColor).not.toBe(secondColor);
   });
 
+  it("keeps completed tasks clickable and renders them gray with a strike", () => {
+    const item = assignment();
+    item.subtasks[0]!.status = "completed";
+    const onSelectSubtask = vi.fn();
+    render(
+      <CalendarMonthView
+        assignments={[item]}
+        onMoveSubtask={vi.fn()}
+        onSelectSubtask={onSelectSubtask}
+      />,
+    );
+
+    const completedTask = screen.getByRole("button", {
+      name: /任务 1，属于测试项目，第1个子任务，已完成/,
+    });
+    expect(completedTask).toHaveStyle({
+      backgroundColor: "#e5e7eb",
+      color: "#64748b",
+    });
+    expect(completedTask.querySelector(".line-through")).toHaveTextContent(
+      "任务 1",
+    );
+
+    fireEvent.click(completedTask);
+    expect(onSelectSubtask).toHaveBeenCalledWith("assignment-1", "task-1");
+  });
+
   it("colors each stable subtask number with its project color", () => {
     const item = assignment();
     item.schedule = [item.schedule[2], item.schedule[0], item.schedule[1]];

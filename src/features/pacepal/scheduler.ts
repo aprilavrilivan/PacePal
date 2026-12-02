@@ -90,6 +90,11 @@ export function buildSchedule(
     toDateKey(addDays(startDate, index)),
   );
   const ordered = schedulableTasks(subtasks);
+  const completedTaskIds = new Set(
+    subtasks
+      .filter((task) => task.status === "completed")
+      .map((task) => task.id),
+  );
   const taskById = new Map(ordered.map((task) => [task.id, task]));
   const orderById = new Map(ordered.map((task, index) => [task.id, index]));
   const existingByTask = new Map<string, ScheduleBlock>();
@@ -101,6 +106,10 @@ export function buildSchedule(
       existingByTask.set(block.subtaskId, block);
     }
   }
+
+  const completedBlocks = [...existingByTask.values()].filter((block) =>
+    completedTaskIds.has(block.subtaskId),
+  );
 
   const lockedByTask = new Map<string, ScheduleBlock>();
   for (const block of existingBlocks) {
@@ -116,8 +125,10 @@ export function buildSchedule(
     lockedByTask.set(block.subtaskId, { ...block, locked: true });
   }
 
-  const blocks = [...lockedByTask.values()];
-  const occupiedDates = new Set(blocks.map((block) => block.date));
+  const blocks = [...completedBlocks, ...lockedByTask.values()];
+  const occupiedDates = new Set(
+    [...lockedByTask.values()].map((block) => block.date),
+  );
 
   for (const [index, task] of ordered.entries()) {
     if (lockedByTask.has(task.id)) continue;

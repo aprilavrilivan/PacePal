@@ -210,6 +210,13 @@ describe("atomic plan operations", () => {
     const target = current.subtasks[1]!;
     target.status = "in_progress";
     target.actualMinutes = 15;
+    target.focusJournal = {
+      captures: [],
+      intention: "Choose one viable approach",
+      notes: "Compare the two strongest options.",
+      sessions: [],
+      updatedAt: "2026-11-25T09:15:00.000Z",
+    };
     const dependent = current.subtasks.find((task) =>
       task.dependencies.includes(target.id),
     )!;
@@ -249,6 +256,7 @@ describe("atomic plan operations", () => {
       (task) => task.title === "Document the approach",
     )!;
     expect(scope).toMatchObject({ actualMinutes: 15, status: "in_progress" });
+    expect(scope.focusJournal).toEqual(target.focusJournal);
     expect(document.dependencies).toContain(scope.id);
     expect(
       result.assignment.subtasks.find((task) => task.id === dependent.id)

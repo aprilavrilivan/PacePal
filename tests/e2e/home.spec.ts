@@ -241,7 +241,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   ).toBeVisible();
   await expect(
     page.getByText("“理解任务要求”已完成。", { exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "此刻可用时间 / 精力状态" }),
   ).toHaveCount(0);
@@ -325,7 +325,6 @@ test("creates a project shell, generates its first breakdown in chat, and persis
     .poll(() => page.evaluate(() => document.fullscreenElement))
     .toBe(null);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(focusMode.getByRole("button")).toHaveCount(2);
   await expect(
     focusMode.getByRole("button", { exact: true, name: "结束" }),
   ).toBeVisible();
@@ -619,6 +618,11 @@ test("opens a calendar task in focus without automatic task selection or advance
     "已计时 0小时0分0秒",
   );
   await expect(page.getByRole("button", { name: "开始" })).toBeVisible();
+  await page.getByLabel("本轮落点").fill("整理出三条可引用的资料结论");
+  await page.getByLabel("随手记").fill("先核对资料出处，再整理结论。");
+  await page.getByLabel("添加稍后处理").fill("确认图表版权");
+  await page.getByRole("button", { exact: true, name: "添加" }).click();
+  await expect(page.getByText("确认图表版权", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "展开今日计划" }).click();
   const todayPlanProjectColors = await page
@@ -645,6 +649,7 @@ test("opens a calendar task in focus without automatic task selection or advance
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "结束" }).click();
   await expect(page.getByRole("button", { name: "继续" })).toBeVisible();
+  await expect(page.getByText("专注记录", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { exact: true, name: "完成" }).click();
   await expect(
@@ -668,10 +673,33 @@ test("opens a calendar task in focus without automatic task selection or advance
     )
     .toBe("completed");
 
-  await page.getByRole("button", { exact: true, name: "专注" }).click();
+  const completedCalendarTask = page.getByRole("button", {
+    name: /整理 FIN 今日资料，属于FIN.*已完成/,
+  });
+  await expect(completedCalendarTask).toBeVisible();
+  await expect(completedCalendarTask.locator(".line-through")).toBeVisible();
+  await completedCalendarTask.click();
   await expect(
-    page.getByRole("heading", { name: "请从日历选择一个子任务" }),
+    page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
   ).toBeVisible();
+  await expect(page.getByLabel("本轮落点")).toHaveValue(
+    "整理出三条可引用的资料结论",
+  );
+  await expect(page.getByLabel("随手记")).toHaveValue(
+    "先核对资料出处，再整理结论。",
+  );
+  await expect(page.getByText("确认图表版权", { exact: true })).toBeVisible();
+  await page
+    .getByLabel("随手记")
+    .fill("资料结论已经整理完成，图表版权仍需确认。");
+  await page.getByRole("button", { exact: true, name: "恢复未完成" }).click();
+  await expect(
+    page.getByRole("button", { exact: true, name: "开始" }),
+  ).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "← 日历" }).click();
+  await expect(
+    page.getByRole("button", { name: /整理 FIN 今日资料，属于FIN/ }),
+  ).not.toHaveAccessibleName(/已完成/);
 });
 
 test("grows busy calendar weeks, supports drag scheduling and ordering, and distinguishes weekends", async ({

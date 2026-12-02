@@ -1,6 +1,7 @@
 import type {
   Assignment,
   AssignmentInput,
+  FocusJournal,
   PlanChange,
   Subtask,
 } from "@/features/pacepal/model";
@@ -55,6 +56,32 @@ function duplicateValues(values: string[]) {
     seen.add(value);
   }
   return [...duplicates];
+}
+
+function mergeFocusJournals(tasks: Subtask[]): FocusJournal | undefined {
+  const journals = tasks
+    .map((task) => task.focusJournal)
+    .filter((journal): journal is FocusJournal => Boolean(journal));
+  if (journals.length === 0) return undefined;
+
+  return {
+    captures: journals.flatMap((journal) => journal.captures).slice(-100),
+    intention:
+      journals.find((journal) => journal.intention.trim())?.intention ?? "",
+    notes: journals
+      .map((journal) => journal.notes.trim())
+      .filter(Boolean)
+      .join("\n\n")
+      .slice(0, 20000),
+    sessions: journals
+      .flatMap((journal) => journal.sessions)
+      .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
+      .slice(-500),
+    updatedAt: journals
+      .map((journal) => journal.updatedAt)
+      .sort()
+      .at(-1)!,
+  };
 }
 
 function dependencyCycle(
@@ -590,6 +617,9 @@ export function applyPlanOperations(
           replacement.actualMinutes = target.actualMinutes;
           replacement.activeSince = target.activeSince;
           replacement.postponedUntil = target.postponedUntil;
+          if (target.focusJournal) {
+            replacement.focusJournal = target.focusJournal;
+          }
         }
         return replacement;
       });
@@ -631,6 +661,8 @@ export function applyPlanOperations(
         (total, task) => total + task.actualMinutes,
         0,
       );
+      const mergedFocusJournal = mergeFocusJournals(targets);
+      if (mergedFocusJournal) merged.focusJournal = mergedFocusJournal;
       if (merged.status === "in_progress") {
         merged.activeSince =
           targets.find((task) => task.status === "in_progress")?.activeSince ??
