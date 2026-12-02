@@ -939,6 +939,20 @@ test("grows busy calendar weeks, supports drag scheduling and ordering, and dist
   await page.getByRole("button", { exact: true, name: "日历" }).click();
 
   const events = page.locator(`[data-calendar-events="${todayKey}"]`);
+  const deadlineCard = events.locator(
+    '[data-assignment-deadline="calendar-scroll-assignment"]',
+  );
+  await expect(deadlineCard).toHaveAccessibleName("日历滚动测试 DDL，不可拖动");
+  await expect(deadlineCard).toHaveAttribute("draggable", "false");
+  await expect
+    .poll(() =>
+      events.evaluate(
+        (element) =>
+          element.firstElementChild?.getAttribute("data-assignment-deadline") ??
+          null,
+      ),
+    )
+    .toBe("calendar-scroll-assignment");
   await expect(events.locator("button")).toHaveCount(5);
   await expect(events.locator("button").first()).not.toHaveAccessibleName(
     /^\d{2}:\d{2}/,
@@ -972,6 +986,9 @@ test("grows busy calendar weeks, supports drag scheduling and ordering, and dist
         name: /理解任务要求/,
       }),
   ).toBeVisible();
+  await expect(page.locator('[data-deadline-warning="true"]')).toContainText(
+    "安排在“日历滚动测试”的 DDL 之后",
+  );
 
   const secondTask = events.getByRole("button", { name: /确定完成思路/ });
   await dragCalendarTask(

@@ -18,6 +18,12 @@ type CalendarEntry = {
   subtaskTitle: string;
 };
 
+type CalendarDeadline = {
+  assignmentId: string;
+  assignmentTitle: string;
+  colors: ReturnType<typeof assignmentColors>;
+};
+
 type CalendarPosition = {
   assignmentId: string;
   subtaskId: string;
@@ -47,6 +53,11 @@ function dateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function deadlineDateKey(value: string) {
+  const deadline = new Date(value);
+  return Number.isNaN(deadline.getTime()) ? null : dateKey(deadline);
 }
 
 function startOfCalendarGrid(month: Date) {
@@ -86,6 +97,33 @@ function DropSlot({
   );
 }
 
+function DeadlineCard({ deadline }: { deadline: CalendarDeadline }) {
+  return (
+    <div
+      aria-label={`${deadline.assignmentTitle} DDL，不可拖动`}
+      className="flex min-h-[3.65rem] w-full cursor-default items-center overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] select-none"
+      data-assignment-deadline={deadline.assignmentId}
+      draggable={false}
+      role="note"
+      style={{
+        backgroundColor: deadline.colors.background,
+        borderColor: deadline.colors.border,
+        color: deadline.colors.text,
+      }}
+    >
+      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-red-600 text-[11px] leading-none font-black text-white shadow-sm"
+        >
+          !
+        </span>
+        <span className="truncate">{deadline.assignmentTitle} DDL</span>
+      </span>
+    </div>
+  );
+}
+
 export function CalendarMonthView({
   assignments,
   onMoveSubtask,
@@ -106,12 +144,32 @@ export function CalendarMonthView({
   );
   const [dragging, setDragging] = useState<DraggingTask | null>(null);
   const [dropPreview, setDropPreview] = useState<DropPreview | null>(null);
+  const [deadlineWarning, setDeadlineWarning] = useState<string | null>(null);
   const cardRefs = useRef(new Map<string, HTMLButtonElement>());
   const previousPositions = useRef(new Map<string, DOMRect>());
   const pointerDragRef = useRef<PointerDragState | null>(null);
   const dragGhostRef = useRef<HTMLElement | null>(null);
   const dropPreviewRef = useRef<DropPreview | null>(null);
   const suppressClickRef = useRef(false);
+  const warningTimerRef = useRef<number | null>(null);
+
+  const deadlinesByDate = useMemo(() => {
+    const grouped = new Map<string, CalendarDeadline[]>();
+
+    for (const [assignmentIndex, assignment] of assignments.entries()) {
+      const key = deadlineDateKey(assignment.deadline);
+      if (!key) continue;
+      const deadlines = grouped.get(key) ?? [];
+      deadlines.push({
+        assignmentId: assignment.id,
+        assignmentTitle: assignment.title,
+        colors: assignmentColors(assignmentIndex),
+      });
+      grouped.set(key, deadlines);
+    }
+
+    return grouped;
+  }, [assignments]);
 
   const entriesByDate = useMemo(() => {
     const grouped = new Map<string, CalendarEntry[]>();
@@ -189,6 +247,9 @@ export function CalendarMonthView({
   useEffect(
     () => () => {
       document.querySelector("[data-calendar-drag-ghost]")?.remove();
+      if (warningTimerRef.current !== null) {
+        window.clearTimeout(warningTimerRef.current);
+      }
     },
     [],
   );
@@ -250,6 +311,17 @@ export function CalendarMonthView({
     setDropPreview(null);
   }
 
+  function showDeadlineWarning(message: string) {
+    if (warningTimerRef.current !== null) {
+      window.clearTimeout(warningTimerRef.current);
+    }
+    setDeadlineWarning(message);
+    warningTimerRef.current = window.setTimeout(() => {
+      setDeadlineWarning(null);
+      warningTimerRef.current = null;
+    }, 4200);
+  }
+
   function insertionIndexAt(
     date: string,
     clientY: number,
@@ -283,6 +355,20 @@ export function CalendarMonthView({
     const { assignmentId, subtaskId } = dragged;
     const { date, index } = target;
     const beforeEntry = entriesWithoutDragged(date, draggedKey)[index];
+    const draggedAssignment = assignments.find(
+      (assignment) => assignment.id === assignmentId,
+    );
+    const assignmentDeadline = draggedAssignment
+      ? deadlineDateKey(draggedAssignment.deadline)
+      : null;
+    if (draggedAssignment && assignmentDeadline && date > assignmentDeadline) {
+      const subtaskTitle =
+        draggedAssignment.subtasks.find((subtask) => subtask.id === subtaskId)
+          ?.title ?? "该子任务";
+      showDeadlineWarning(
+        `提醒：已将“${subtaskTitle}”安排在“${draggedAssignment.title}”的 DDL 之后。`,
+      );
+    }
     onMoveSubtask(
       assignmentId,
       subtaskId,
@@ -430,6 +516,22 @@ export function CalendarMonthView({
 
   return (
     <section aria-label={`${monthTitle}日历`}>
+      {deadlineWarning ? (
+        <div
+          aria-live="polite"
+          className="fixed top-5 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-[pulse_800ms_ease-in-out_2] items-center gap-2 rounded-2xl border border-red-200/90 bg-white/95 px-4 py-3 text-sm font-semibold text-slate-800 shadow-[0_16px_45px_rgba(127,29,29,0.2),inset_0_1px_0_white] backdrop-blur-xl"
+          data-deadline-warning="true"
+          role="status"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs leading-none font-black text-white shadow-sm"
+          >
+            !
+          </span>
+          <span>{deadlineWarning}</span>
+        </div>
+      ) : null}
       <div className="luxury-surface overflow-hidden rounded-[1.75rem]">
         <div className="flex min-h-[5.5rem] flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-[radial-gradient(circle_at_80%_0%,rgba(99,102,241,0.26),transparent_22rem),linear-gradient(135deg,#171a2d,#0d1020)] px-5 py-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6">
           <div className="flex items-center gap-2">
@@ -483,6 +585,7 @@ export function CalendarMonthView({
                     {week.map((date) => {
                       const key = dateKey(date);
                       const entries = entriesByDate.get(key) ?? [];
+                      const deadlines = deadlinesByDate.get(key) ?? [];
                       const draggedKey = dragging
                         ? `${dragging.assignmentId}::${dragging.subtaskId}`
                         : null;
@@ -527,13 +630,19 @@ export function CalendarMonthView({
 
                           <div
                             aria-label={
-                              entries.length > 0
-                                ? `${date.getMonth() + 1}月${date.getDate()}日计划，共${entries.length}项`
+                              entries.length > 0 || deadlines.length > 0
+                                ? `${date.getMonth() + 1}月${date.getDate()}日计划，共${entries.length}项${deadlines.length > 0 ? `，${deadlines.length}个 DDL` : ""}`
                                 : undefined
                             }
                             className="relative flex flex-col gap-1.5"
                             data-calendar-events={key}
                           >
+                            {deadlines.map((deadline) => (
+                              <DeadlineCard
+                                deadline={deadline}
+                                key={deadline.assignmentId}
+                              />
+                            ))}
                             {entries.map((entry) => {
                               const colors = entry.colors;
                               const completed = entry.status === "completed";

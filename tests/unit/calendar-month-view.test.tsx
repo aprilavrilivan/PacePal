@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarMonthView } from "@/components/calendar-month-view";
@@ -192,6 +192,76 @@ describe("calendar month view", () => {
       "2026-11-27",
       { assignmentId: "assignment-1", subtaskId: "task-2" },
     );
+  });
+
+  it("pins project deadlines above tasks and warns after an allowed late drop", () => {
+    const item = assignment();
+    item.deadline = "2026-11-28T18:00";
+    const onMoveSubtask = vi.fn();
+    const { container } = render(
+      <CalendarMonthView
+        assignments={[item]}
+        onMoveSubtask={onMoveSubtask}
+        onSelectSubtask={vi.fn()}
+      />,
+    );
+
+    const deadline = screen.getByRole("note", {
+      name: "测试项目 DDL，不可拖动",
+    });
+    const deadlineDay = container.querySelector(
+      '[data-calendar-events="2026-11-28"]',
+    );
+    expect(deadlineDay?.firstElementChild).toBe(deadline);
+    expect(deadline).toHaveAttribute("draggable", "false");
+    expect(deadline).toHaveStyle({
+      backgroundColor: assignmentColors(0).background,
+      color: assignmentColors(0).text,
+    });
+    expect(deadline).toHaveTextContent("!测试项目 DDL");
+
+    const task = screen.getByRole("button", { name: /任务 1/ });
+    const lateDestination = container.querySelector<HTMLElement>(
+      '[data-date="2026-11-30"]',
+    )!;
+    vi.spyOn(document, "elementFromPoint").mockReturnValue(lateDestination);
+    fireEvent.pointerDown(task, {
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+      isPrimary: true,
+      pointerId: 19,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerMove(task, {
+      buttons: 1,
+      clientX: 30,
+      clientY: 30,
+      isPrimary: true,
+      pointerId: 19,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerUp(task, {
+      button: 0,
+      clientX: 30,
+      clientY: 30,
+      isPrimary: true,
+      pointerId: 19,
+      pointerType: "mouse",
+    });
+
+    expect(onMoveSubtask).toHaveBeenCalledWith(
+      "assignment-1",
+      "task-1",
+      "2026-11-30",
+      undefined,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "提醒：已将“任务 1”安排在“测试项目”的 DDL 之后。",
+    );
+
+    act(() => vi.advanceTimersByTime(4200));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it.each(["touch", "pen"])(
