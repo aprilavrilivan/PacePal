@@ -331,7 +331,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "完成" }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "手动选择" })).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "暂停" }).click();
   await expect(
@@ -661,6 +661,18 @@ test("opens a calendar task in focus without automatic task selection or advance
   );
   await expect(page.getByRole("button", { name: "开始" })).toBeVisible();
   await expect(page.getByText("2 / 4", { exact: true })).toBeVisible();
+  await expect(page.getByText("本页子任务", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("把下一步写得足够小，开始会更轻松。", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(page.getByText("准备开始", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("记录想法、进展，或请 AI 帮你整理润色", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "下一页子任务" }).click();
   await expect(
     page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
@@ -785,9 +797,11 @@ test("opens a calendar task in focus without automatic task selection or advance
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "暂停" }).click();
   await expect(page.getByRole("button", { name: "继续" })).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "任务" }).click();
-  await page.getByLabel("完成 整理 FIN 今日资料").check();
-  await page.getByRole("button", { exact: true, name: "日历" }).click();
+  await page.getByRole("button", { exact: true, name: "完成" }).click();
+  await expect(
+    page.getByRole("button", { exact: true, name: "恢复未完成" }),
+  ).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "← 日历" }).click();
   await expect(
     page.getByRole("heading", { exact: true, name: "日历" }),
   ).toBeVisible();
@@ -824,9 +838,11 @@ test("opens a calendar task in focus without automatic task selection or advance
   await page
     .getByLabel("随手记")
     .fill("资料结论已经整理完成，图表版权仍需确认。");
-  await page.getByRole("button", { exact: true, name: "任务" }).click();
-  await page.getByLabel("完成 整理 FIN 今日资料").uncheck();
-  await page.getByRole("button", { exact: true, name: "日历" }).click();
+  await page.getByRole("button", { exact: true, name: "恢复未完成" }).click();
+  await expect(
+    page.getByRole("button", { exact: true, name: "开始" }),
+  ).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "← 日历" }).click();
   await expect(
     page.getByRole("button", { name: /整理 FIN 今日资料，属于FIN/ }),
   ).not.toHaveAccessibleName(/已完成/);

@@ -16,10 +16,12 @@ type FocusJournalProps = {
   journal: FocusJournalData;
   onAddActionStep: (content: string) => void;
   onBack: () => void;
+  onComplete: () => void;
   onNext: (() => void) | null;
   onNotesChange: (value: string) => void;
   onPrevious: (() => void) | null;
   onRemoveActionStep: (id: string) => void;
+  onReopen: () => void;
   onToggleTimer: () => void;
   onToggleActionStep: (id: string) => void;
   pageCount: number;
@@ -78,10 +80,12 @@ export function FocusJournal({
   journal,
   onAddActionStep,
   onBack,
+  onComplete,
   onNext,
   onNotesChange,
   onPrevious,
   onRemoveActionStep,
+  onReopen,
   onToggleTimer,
   onToggleActionStep,
   pageCount,
@@ -182,8 +186,7 @@ export function FocusJournal({
         </p>
         <div className="mt-8 flex items-start justify-between gap-5">
           <div>
-            <p className="text-sm font-semibold text-slate-400">本页子任务</p>
-            <h2 className="mt-2 max-w-xl font-serif text-4xl leading-[1.14] font-semibold tracking-[-0.045em] text-slate-950 sm:text-5xl">
+            <h2 className="max-w-xl font-serif text-4xl leading-[1.14] font-semibold tracking-[-0.045em] text-slate-950 sm:text-5xl">
               {task.title}
             </h2>
           </div>
@@ -215,11 +218,7 @@ export function FocusJournal({
                 />
               ))}
             </ul>
-          ) : (
-            <p className="mt-5 leading-7 text-slate-400">
-              把下一步写得足够小，开始会更轻松。
-            </p>
-          )}
+          ) : null}
           <form
             className="mt-auto flex gap-2 pt-6"
             onSubmit={(event) => {
@@ -254,22 +253,37 @@ export function FocusJournal({
       <article className="focus-journal-page focus-journal-page-right flex min-h-[42rem] flex-col gap-6 px-7 pt-20 pb-9 sm:px-10 lg:min-h-[44rem] lg:px-12 lg:pt-20">
         <section className="rounded-[1.65rem] border border-[#3d354f]/20 bg-[radial-gradient(circle_at_top_right,rgba(198,181,235,0.22),transparent_16rem),linear-gradient(145deg,#302c3d,#1e1c28)] p-5 text-white shadow-[0_18px_38px_rgba(48,39,65,0.2),inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="font-serif text-xl font-semibold text-white">
-                倒计时
-              </p>
-              <p className="mt-1 text-sm font-medium text-indigo-200">
-                {completed ? "子任务已完成" : isRunning ? "计时中" : "准备开始"}
-              </p>
+            <p className="font-serif text-xl font-semibold text-white">
+              倒计时
+            </p>
+            <div className="flex items-center gap-2">
+              {completed ? (
+                <button
+                  className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 focus:ring-4 focus:ring-white/15 focus:outline-none"
+                  onClick={onReopen}
+                  type="button"
+                >
+                  恢复未完成
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 focus:ring-4 focus:ring-white/15 focus:outline-none"
+                    onClick={onToggleTimer}
+                    type="button"
+                  >
+                    {timerAction}
+                  </button>
+                  <button
+                    className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#302c3d] shadow-sm transition hover:bg-indigo-50 focus:ring-4 focus:ring-white/20 focus:outline-none"
+                    onClick={onComplete}
+                    type="button"
+                  >
+                    完成
+                  </button>
+                </>
+              )}
             </div>
-            <button
-              className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-45"
-              disabled={completed}
-              onClick={onToggleTimer}
-              type="button"
-            >
-              {completed ? "已完成" : timerAction}
-            </button>
           </div>
           <FlipCountdown
             compact
@@ -287,12 +301,9 @@ export function FocusJournal({
           <span className="font-serif text-2xl font-semibold text-slate-900">
             随手记
           </span>
-          <span className="mt-1 text-sm font-medium text-slate-500">
-            记录想法、进展，或请 AI 帮你整理润色
-          </span>
           <textarea
             aria-label="随手记"
-            className="mt-4 min-h-72 flex-1 resize-none bg-transparent text-base leading-8 text-slate-800 outline-none placeholder:text-slate-400"
+            className="mt-3 min-h-72 flex-1 resize-none bg-transparent text-base leading-8 text-slate-800 outline-none placeholder:text-slate-400"
             maxLength={20000}
             onChange={(event) => onNotesChange(event.target.value)}
             placeholder="现在想到什么，就写下什么……"

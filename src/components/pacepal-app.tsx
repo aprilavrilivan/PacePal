@@ -2343,6 +2343,10 @@ export function PacePalApp() {
                     )
                   }
                   onBack={() => setDashboardView("schedule")}
+                  onComplete={() => {
+                    setFocusTimer(null);
+                    toggleCompleted(focusedSubtask.id, focusedAssignment.id);
+                  }}
                   onNext={
                     focusedTaskIndex < focusedAssignment.subtasks.length - 1
                       ? () =>
@@ -2379,6 +2383,10 @@ export function PacePalApp() {
                       actionId,
                     )
                   }
+                  onReopen={() => {
+                    setFocusTimer(null);
+                    toggleCompleted(focusedSubtask.id, focusedAssignment.id);
+                  }}
                   onToggleActionStep={(actionId) =>
                     toggleFocusActionStep(
                       focusedSubtask.id,
