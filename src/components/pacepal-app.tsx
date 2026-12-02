@@ -314,6 +314,7 @@ export function PacePalApp() {
     useState<TaskAdjustmentMode>("ai");
   const draggedTaskIdRef = useRef<string | null>(null);
   const [focusedTask, setFocusedTask] = useState<TaskSelection | null>(null);
+  const lastFocusedTaskByAssignmentRef = useRef(new Map<string, string>());
   const [clockTick, setClockTick] = useState(() => Date.now());
   const [focusTimer, setFocusTimer] = useState<FocusTimerState | null>(null);
   const [todayPlanOpen, setTodayPlanOpen] = useState(false);
@@ -333,6 +334,15 @@ export function PacePalApp() {
   useEffect(() => {
     appStateRef.current = appState;
   }, [appState]);
+
+  useEffect(() => {
+    if (focusedTask) {
+      lastFocusedTaskByAssignmentRef.current.set(
+        focusedTask.assignmentId,
+        focusedTask.subtaskId,
+      );
+    }
+  }, [focusedTask]);
 
   const hasRunningTask = appState.assignments.some((item) =>
     item.subtasks.some(
@@ -588,6 +598,33 @@ export function PacePalApp() {
     setFocusedTask({ assignmentId, subtaskId });
     setDashboardView("overview");
     setScreen("dashboard");
+  }
+
+  function switchFocusedAssignment(assignmentId: string) {
+    const targetAssignment = appStateRef.current.assignments.find(
+      (item) => item.id === assignmentId,
+    );
+    const lastFocusedTaskId =
+      lastFocusedTaskByAssignmentRef.current.get(assignmentId);
+    const targetTask =
+      targetAssignment?.subtasks.find(
+        (task) => task.id === lastFocusedTaskId,
+      ) ??
+      targetAssignment?.subtasks.find(
+        (task) => task.status !== "completed" && task.status !== "blocked",
+      ) ??
+      targetAssignment?.subtasks[0];
+    if (!targetAssignment || !targetTask) return;
+
+    if (
+      focusedAssignment &&
+      focusedSubtask?.status === "in_progress" &&
+      focusedSubtask.activeSince
+    ) {
+      pauseFocusTask(focusedSubtask.id, focusedAssignment.id);
+    }
+    setFocusTimer(null);
+    focusScheduledSubtask(targetAssignment.id, targetTask.id);
   }
 
   function openAccount() {
@@ -2347,6 +2384,10 @@ export function PacePalApp() {
             {focusedSubtask && focusedAssignment ? (
               <>
                 <FocusJournal
+                  assignmentId={focusedAssignment.id}
+                  assignmentOptions={assignments
+                    .filter((item) => item.subtasks.length > 0)
+                    .map((item) => ({ id: item.id, title: item.title }))}
                   assignmentTitle={focusedAssignment.title}
                   elapsedSeconds={focusedElapsedSeconds}
                   isRunning={focusTimerRunning}
@@ -2417,6 +2458,7 @@ export function PacePalApp() {
                     setFocusTimer(null);
                     toggleCompleted(focusedSubtask.id, focusedAssignment.id);
                   }}
+                  onSelectAssignment={switchFocusedAssignment}
                   onToggleActionStep={(actionId) =>
                     toggleFocusActionStep(
                       focusedSubtask.id,

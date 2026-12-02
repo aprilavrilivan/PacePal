@@ -10,6 +10,8 @@ import type {
 } from "@/features/pacepal/model";
 
 type FocusJournalProps = {
+  assignmentId: string;
+  assignmentOptions: Array<{ id: string; title: string }>;
   assignmentTitle: string;
   elapsedSeconds: number;
   isRunning: boolean;
@@ -22,6 +24,7 @@ type FocusJournalProps = {
   onPrevious: (() => void) | null;
   onRemoveActionStep: (id: string) => void;
   onReopen: () => void;
+  onSelectAssignment: (assignmentId: string) => void;
   onToggleTimer: () => void;
   onToggleActionStep: (id: string) => void;
   pageCount: number;
@@ -74,6 +77,8 @@ function ActionStep({
 }
 
 export function FocusJournal({
+  assignmentId,
+  assignmentOptions,
   assignmentTitle,
   elapsedSeconds,
   isRunning,
@@ -86,6 +91,7 @@ export function FocusJournal({
   onPrevious,
   onRemoveActionStep,
   onReopen,
+  onSelectAssignment,
   onToggleTimer,
   onToggleActionStep,
   pageCount,
@@ -97,7 +103,9 @@ export function FocusJournal({
     value: "",
   });
   const [turning, setTurning] = useState<TurnDirection | null>(null);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const turnTimersRef = useRef<number[]>([]);
+  const projectMenuRef = useRef<HTMLDivElement | null>(null);
   const completed = task.status === "completed";
   const actionDraft =
     actionDraftState.taskId === task.id ? actionDraftState.value : "";
@@ -113,6 +121,21 @@ export function FocusJournal({
     },
     [],
   );
+
+  useEffect(() => {
+    function closeProjectMenu(event: PointerEvent) {
+      if (
+        projectMenuRef.current &&
+        event.target instanceof Node &&
+        !projectMenuRef.current.contains(event.target)
+      ) {
+        setProjectMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", closeProjectMenu);
+    return () => document.removeEventListener("pointerdown", closeProjectMenu);
+  }, []);
 
   function submitActionStep() {
     const content = actionDraft.trim();
@@ -181,12 +204,63 @@ export function FocusJournal({
       </nav>
 
       <article className="focus-journal-page focus-journal-page-left flex min-h-[42rem] flex-col px-7 pt-20 pb-9 sm:px-10 lg:min-h-[44rem] lg:px-12 lg:pt-20">
-        <p className="max-w-[75%] text-sm font-semibold tracking-[0.08em] text-violet-700 uppercase">
-          {assignmentTitle}
-        </p>
-        <div className="mt-8 flex items-start justify-between gap-5">
+        <div className="relative z-40 max-w-[78%]" ref={projectMenuRef}>
+          <button
+            aria-expanded={projectMenuOpen}
+            aria-haspopup="menu"
+            aria-label={`切换大项目：${assignmentTitle}`}
+            className="group flex max-w-full items-center gap-3 rounded-2xl border border-indigo-100/80 bg-white/75 px-4 py-3 text-left shadow-[0_8px_22px_rgba(67,56,126,0.08),inset_0_1px_0_white] backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white focus:ring-4 focus:ring-violet-500/15 focus:outline-none"
+            onClick={() => setProjectMenuOpen((current) => !current)}
+            type="button"
+          >
+            <span className="min-w-0 truncate font-serif text-xl font-semibold tracking-[-0.025em] text-violet-900 sm:text-2xl">
+              {assignmentTitle}
+            </span>
+            <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-600 transition group-hover:bg-indigo-100">
+              切换
+            </span>
+          </button>
+          {projectMenuOpen ? (
+            <div
+              aria-label="选择大项目"
+              className="absolute top-full left-0 mt-2 w-[min(24rem,calc(100vw-5rem))] overflow-hidden rounded-2xl border border-indigo-100 bg-white/95 p-2 shadow-[0_22px_55px_rgba(52,46,117,0.22),inset_0_1px_0_white] backdrop-blur-2xl"
+              role="menu"
+            >
+              {assignmentOptions.map((option) => {
+                const selected = option.id === assignmentId;
+                return (
+                  <button
+                    aria-current={selected ? "true" : undefined}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left font-semibold transition focus:ring-4 focus:ring-violet-500/10 focus:outline-none ${
+                      selected
+                        ? "bg-gradient-to-r from-violet-100 to-indigo-50 text-violet-900"
+                        : "text-slate-700 hover:bg-indigo-50 hover:text-violet-900"
+                    }`}
+                    key={option.id}
+                    onClick={() => {
+                      setProjectMenuOpen(false);
+                      if (!selected) onSelectAssignment(option.id);
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`size-2.5 shrink-0 rounded-full ${
+                        selected ? "bg-violet-600" : "bg-indigo-200"
+                      }`}
+                    />
+                    <span className="min-w-0 truncate">{option.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-7 flex items-start justify-between gap-5">
           <div>
-            <h2 className="max-w-xl font-serif text-4xl leading-[1.14] font-semibold tracking-[-0.045em] text-slate-950 sm:text-5xl">
+            <h2 className="max-w-xl font-serif text-3xl leading-[1.16] font-semibold tracking-[-0.04em] text-slate-950 sm:text-4xl">
               {task.title}
             </h2>
           </div>
@@ -197,57 +271,19 @@ export function FocusJournal({
           ) : null}
         </div>
 
-        <section className="mt-10 flex min-h-0 flex-1 flex-col rounded-[1.6rem] border border-indigo-100 bg-indigo-50/50 p-5 shadow-[0_12px_30px_rgba(67,56,126,0.07)] sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-serif text-2xl font-semibold text-slate-900">
-              行动步骤
-            </h3>
-            <span className="text-sm font-medium text-slate-400">
-              {journal.actionSteps.filter((step) => step.completed).length}/
-              {journal.actionSteps.length}
-            </span>
-          </div>
-          {journal.actionSteps.length > 0 ? (
-            <ul className="mt-4 space-y-1">
-              {journal.actionSteps.map((step) => (
-                <ActionStep
-                  key={step.id}
-                  onRemove={() => onRemoveActionStep(step.id)}
-                  onToggle={() => onToggleActionStep(step.id)}
-                  step={step}
-                />
-              ))}
-            </ul>
-          ) : null}
-          <form
-            className="mt-auto flex gap-2 pt-6"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitActionStep();
-            }}
-          >
-            <input
-              aria-label="添加行动步骤"
-              className="min-w-0 flex-1 rounded-xl border border-indigo-100 bg-white/80 px-3 py-2.5 text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
-              maxLength={500}
-              onChange={(event) =>
-                setActionDraftState({
-                  taskId: task.id,
-                  value: event.target.value,
-                })
-              }
-              placeholder="写下一个可以马上开始的动作"
-              value={actionDraft}
-            />
-            <button
-              aria-label="添加行动步骤"
-              className="rounded-xl bg-indigo-600 px-4 font-semibold text-white shadow-sm transition hover:bg-violet-700 focus:ring-4 focus:ring-indigo-500/20 focus:outline-none"
-              type="submit"
-            >
-              添加
-            </button>
-          </form>
-        </section>
+        <label className="focus-sticky-note mt-8 flex min-h-0 flex-1 flex-col rounded-[1.5rem] p-5 sm:p-6">
+          <span className="font-serif text-2xl font-semibold text-slate-900">
+            随手记
+          </span>
+          <textarea
+            aria-label="随手记"
+            className="mt-3 min-h-80 flex-1 resize-none bg-transparent text-base leading-8 text-slate-800 outline-none placeholder:text-slate-400"
+            maxLength={20000}
+            onChange={(event) => onNotesChange(event.target.value)}
+            placeholder="现在想到什么，就写下什么……"
+            value={journal.notes}
+          />
+        </label>
       </article>
 
       <article className="focus-journal-page focus-journal-page-right flex min-h-[42rem] flex-col gap-6 px-7 pt-20 pb-9 sm:px-10 lg:min-h-[44rem] lg:px-12 lg:pt-20">
@@ -294,19 +330,57 @@ export function FocusJournal({
           ) : null}
         </section>
 
-        <label className="focus-sticky-note flex min-h-0 flex-1 flex-col rounded-[1.5rem] p-5 sm:p-6">
-          <span className="font-serif text-2xl font-semibold text-slate-900">
-            随手记
-          </span>
-          <textarea
-            aria-label="随手记"
-            className="mt-3 min-h-72 flex-1 resize-none bg-transparent text-base leading-8 text-slate-800 outline-none placeholder:text-slate-400"
-            maxLength={20000}
-            onChange={(event) => onNotesChange(event.target.value)}
-            placeholder="现在想到什么，就写下什么……"
-            value={journal.notes}
-          />
-        </label>
+        <section className="flex min-h-0 flex-1 flex-col rounded-[1.6rem] border border-indigo-100 bg-indigo-50/50 p-5 shadow-[0_12px_30px_rgba(67,56,126,0.07)] sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-serif text-2xl font-semibold text-slate-900">
+              行动步骤
+            </h3>
+            <span className="text-sm font-medium text-slate-400">
+              {journal.actionSteps.filter((step) => step.completed).length}/
+              {journal.actionSteps.length}
+            </span>
+          </div>
+          {journal.actionSteps.length > 0 ? (
+            <ul className="mt-4 space-y-1 overflow-y-auto">
+              {journal.actionSteps.map((step) => (
+                <ActionStep
+                  key={step.id}
+                  onRemove={() => onRemoveActionStep(step.id)}
+                  onToggle={() => onToggleActionStep(step.id)}
+                  step={step}
+                />
+              ))}
+            </ul>
+          ) : null}
+          <form
+            className="mt-auto flex gap-2 pt-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitActionStep();
+            }}
+          >
+            <input
+              aria-label="添加行动步骤"
+              className="min-w-0 flex-1 rounded-xl border border-indigo-100 bg-white/80 px-3 py-2.5 text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10"
+              maxLength={500}
+              onChange={(event) =>
+                setActionDraftState({
+                  taskId: task.id,
+                  value: event.target.value,
+                })
+              }
+              placeholder="写下一个可以马上开始的动作"
+              value={actionDraft}
+            />
+            <button
+              aria-label="添加行动步骤"
+              className="rounded-xl bg-indigo-600 px-4 font-semibold text-white shadow-sm transition hover:bg-violet-700 focus:ring-4 focus:ring-indigo-500/20 focus:outline-none"
+              type="submit"
+            >
+              添加
+            </button>
+          </form>
+        </section>
       </article>
     </section>
   );

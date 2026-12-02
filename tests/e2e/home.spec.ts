@@ -655,12 +655,47 @@ test("opens a calendar task in focus without automatic task selection or advance
     page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
   ).toBeVisible();
   await expect(page.getByText("FIN", { exact: true })).toBeVisible();
+  const projectSwitcher = page.getByRole("button", {
+    exact: true,
+    name: "切换大项目：FIN",
+  });
+  await expect(projectSwitcher).toBeVisible();
+  await projectSwitcher.click();
+  const projectMenu = page.getByRole("menu", { name: "选择大项目" });
+  await expect(
+    projectMenu.getByRole("menuitem", { name: "ACT" }),
+  ).toBeVisible();
+  await expect(
+    projectMenu.getByRole("menuitem", { name: "FIN" }),
+  ).toBeVisible();
+  await projectMenu.getByRole("menuitem", { name: "ACT" }).click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { exact: true, name: "切换大项目：ACT" })
+    .click();
+  await page
+    .getByRole("menu", { name: "选择大项目" })
+    .getByRole("menuitem", { name: "FIN" })
+    .click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
+  ).toBeVisible();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
     "已计时 0小时0分0秒",
   );
   await expect(page.getByRole("button", { name: "开始" })).toBeVisible();
   await expect(page.getByText("2 / 4", { exact: true })).toBeVisible();
+  const notesBounds = await page.getByLabel("随手记").boundingBox();
+  const actionBounds = await page
+    .getByRole("heading", { exact: true, name: "行动步骤" })
+    .boundingBox();
+  expect(notesBounds).not.toBeNull();
+  expect(actionBounds).not.toBeNull();
+  expect(notesBounds!.x).toBeLessThan(actionBounds!.x);
+  expect(notesBounds!.height).toBeGreaterThan(300);
   await expect(page.getByText("本页子任务", { exact: true })).toHaveCount(0);
   await expect(
     page.getByText("把下一步写得足够小，开始会更轻松。", {
