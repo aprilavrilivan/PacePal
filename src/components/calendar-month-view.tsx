@@ -89,7 +89,7 @@ function DropSlot({
 export function CalendarMonthView({
   assignments,
   onMoveSubtask,
-  onSelectAssignment,
+  onSelectSubtask,
 }: {
   assignments: Assignment[];
   onMoveSubtask: (
@@ -98,7 +98,7 @@ export function CalendarMonthView({
     date: string,
     before?: CalendarPosition,
   ) => void;
-  onSelectAssignment: (assignmentId: string) => void;
+  onSelectSubtask: (assignmentId: string, subtaskId: string) => void;
 }) {
   const today = useMemo(() => new Date(), []);
   const [visibleMonth, setVisibleMonth] = useState(
@@ -571,7 +571,10 @@ export function CalendarMonthView({
                                         event.preventDefault();
                                         return;
                                       }
-                                      onSelectAssignment(entry.assignmentId);
+                                      onSelectSubtask(
+                                        entry.assignmentId,
+                                        entry.block.subtaskId,
+                                      );
                                     }}
                                     onLostPointerCapture={(event) =>
                                       finishPointerDrag(event, false)

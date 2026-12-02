@@ -1,7 +1,7 @@
 type FlipCountdownProps = {
   immersive?: boolean;
+  elapsedSeconds: number;
   isRunning: boolean;
-  remainingSeconds: number;
 };
 
 function timeParts(totalSeconds: number) {
@@ -11,7 +11,7 @@ function timeParts(totalSeconds: number) {
   const seconds = safeSeconds % 60;
 
   return {
-    accessible: `倒计时 ${hours}小时${minutes}分${seconds}秒`,
+    accessible: `已计时 ${hours}小时${minutes}分${seconds}秒`,
     groups: [hours, minutes, seconds].map((value) =>
       String(value).padStart(2, "0"),
     ),
@@ -47,10 +47,10 @@ function FlipDigit({
 
 export function FlipCountdown({
   immersive = false,
+  elapsedSeconds,
   isRunning,
-  remainingSeconds,
 }: FlipCountdownProps) {
-  const { accessible, groups } = timeParts(remainingSeconds);
+  const { accessible, groups } = timeParts(elapsedSeconds);
 
   return (
     <div

@@ -228,9 +228,17 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   ).toBeVisible();
   await expect(page.getByText("还没有任务拆解")).toHaveCount(0);
   await expect(page.getByText("理解任务要求", { exact: true })).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "专注" }).click();
+  await page.getByRole("button", { exact: true, name: "日历" }).click();
+  await page
+    .getByRole("button", {
+      name: /理解任务要求，属于媒介研究课程论文/,
+    })
+    .click();
 
   await expect(page.getByRole("heading", { name: "专注" })).toBeVisible();
+  await expect(
+    page.getByText("媒介研究课程论文", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText("“理解任务要求”已完成。", { exact: true }),
   ).toHaveCount(0);
@@ -248,22 +256,17 @@ test("creates a project shell, generates its first breakdown in chat, and persis
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("本轮专注时间")).toBeVisible();
+  await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
   await expect(page.getByLabel("精力")).toHaveCount(0);
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
-    "倒计时 0小时30分0秒",
+    "已计时 0小时0分0秒",
   );
   await expect(page.getByText("本轮专注倒计时", { exact: true })).toHaveCount(
     0,
   );
   await expect(page.getByText("小时", { exact: true })).toHaveCount(0);
-  await expect(
-    page
-      .getByLabel("本轮专注时间")
-      .locator("xpath=..")
-      .getByText("分钟", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("分钟", { exact: true })).toHaveCount(0);
   await expect(page.getByText("秒", { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "延期" }),
@@ -310,19 +313,10 @@ test("creates a project shell, generates its first breakdown in chat, and persis
     page.getByRole("button", { name: "展开今日计划" }),
   ).toBeVisible();
 
-  await page.getByLabel("本轮专注时间").fill("35");
-  await page.getByLabel("本轮专注时间").blur();
-  await expect(page.getByLabel("本轮专注时间")).toHaveValue("35");
-  await page.getByRole("button", { name: "手动选择" }).click();
-  const manualTaskPicker = page.getByRole("listbox", {
-    name: "选择子任务",
-  });
-  await manualTaskPicker.getByRole("option").first().click();
-  await expect(manualTaskPicker).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "开始" }).click();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
-    /倒计时 0小时34分5[89]秒/,
+    /已计时 0小时0分[12]秒/,
     { timeout: 3_000 },
   );
   const focusMode = page.getByTestId("focus-mode");
@@ -330,36 +324,26 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await expect
     .poll(() => page.evaluate(() => document.fullscreenElement))
     .toBe(null);
-  const focusBounds = await focusMode.boundingBox();
-  const viewport = page.viewportSize();
-  expect(focusBounds).not.toBeNull();
-  expect(viewport).not.toBeNull();
-  expect(focusBounds!.x).toBeLessThanOrEqual(1);
-  expect(focusBounds!.y).toBeLessThanOrEqual(1);
-  expect(focusBounds!.width).toBeGreaterThanOrEqual(viewport!.width - 2);
-  expect(focusBounds!.height).toBeGreaterThanOrEqual(viewport!.height - 2);
-  await expect(focusMode.getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(focusMode.getByRole("button")).toHaveCount(2);
   await expect(
-    focusMode.getByRole("button", { exact: true, name: "暂停" }),
+    focusMode.getByRole("button", { exact: true, name: "结束" }),
   ).toBeVisible();
   await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
   await expect(
     page.getByRole("button", { exact: true, name: "完成" }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "手动选择" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(focusMode).toHaveCount(0);
+  await page.getByRole("button", { exact: true, name: "结束" }).click();
   await expect(
     page.getByRole("button", { exact: true, name: "继续" }),
   ).toBeVisible();
-  await expect(page.getByLabel("本轮专注时间")).toBeEnabled();
   await page.getByRole("button", { exact: true, name: "继续" }).click();
   await expect(focusMode).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.fullscreenElement))
     .toBe(null);
-  await expect(page.getByLabel("本轮专注时间")).toHaveCount(0);
-  await page.getByRole("button", { exact: true, name: "暂停" }).click();
+  await page.getByRole("button", { exact: true, name: "结束" }).click();
 
   await page.getByRole("button", { exact: true, name: "任务" }).click();
   await expect(
@@ -371,7 +355,7 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   const deadlineProgress = page.getByRole("progressbar", {
     name: "媒介研究课程论文截止倒计时",
   });
-  await expect(deadlineProgress).toHaveCSS("justify-content", "flow-end");
+  await expect(deadlineProgress).toHaveCSS("justify-content", "flex-end");
   await expect(
     page.getByText(`${deadline.getMonth() + 1}.${deadline.getDate()}`, {
       exact: true,
@@ -530,10 +514,13 @@ test("keeps multiple assignments and lets the user switch between them", async (
   await expect(page.getByText("还没有任务拆解")).toBeVisible();
 });
 
-test("keeps focus recommendations inside the selected project's daily tasks", async ({
+test("opens a calendar task in focus without automatic task selection or advancement", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "开始新的任务计划" }),
+  ).toBeVisible();
   await page.evaluate(() => {
     const now = new Date();
     const dateKey = (date: Date) =>
@@ -613,26 +600,26 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
   });
   await page.reload();
   await page.getByRole("button", { exact: true, name: "专注" }).click();
-
-  const projectSelector = page.getByLabel("今日专注项目");
-  await expect(projectSelector).toHaveValue("act");
-  await expect(projectSelector.locator("xpath=..").locator("svg")).toHaveCount(
-    0,
-  );
   await expect(
-    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+    page.getByRole("heading", { name: "请从日历选择一个子任务" }),
   ).toBeVisible();
-  await expect(page.getByText("今日专注项目", { exact: true })).toHaveCount(0);
-  const actSelectorBox = await projectSelector.boundingBox();
-  const actTaskHeadingBox = await page
-    .getByRole("heading", { exact: true, name: "完成 ACT 今日练习" })
-    .boundingBox();
-  expect(actSelectorBox?.y).toBeLessThan(actTaskHeadingBox?.y ?? 0);
+  await expect(page.getByLabel("今日专注项目")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "手动选择" })).toHaveCount(0);
 
-  await projectSelector.selectOption("fin");
+  await page.getByRole("button", { exact: true, name: "日历" }).click();
+  await page
+    .getByRole("button", { name: /整理 FIN 今日资料，属于FIN/ })
+    .click();
   await expect(
     page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
   ).toBeVisible();
+  await expect(page.getByText("FIN", { exact: true })).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveAttribute(
+    "aria-label",
+    "已计时 0小时0分0秒",
+  );
+  await expect(page.getByRole("button", { name: "开始" })).toBeVisible();
+
   await page.getByRole("button", { name: "展开今日计划" }).click();
   const todayPlanProjectColors = await page
     .locator("[data-today-project-color]")
@@ -648,54 +635,42 @@ test("keeps focus recommendations inside the selected project's daily tasks", as
   expect(todayPlanProjectColors.fin).toBeTruthy();
   expect(todayPlanProjectColors.act).not.toBe(todayPlanProjectColors.fin);
   await page.getByRole("button", { name: "收起今日计划" }).click();
-  await page.getByRole("button", { name: "手动选择" }).click();
-  const taskPicker = page.getByRole("listbox", { name: "选择子任务" });
-  await expect(taskPicker.getByRole("option")).toHaveText([
-    "整理 FIN 今日资料",
-    "完成 FIN 今日草稿",
-  ]);
-  await taskPicker.getByRole("option").first().click();
-  await expect(taskPicker).toHaveCount(0);
+
+  await page.getByRole("button", { exact: true, name: "开始" }).click();
+  await expect(page.getByRole("timer")).toHaveAttribute(
+    "aria-label",
+    /已计时 0小时0分[12]秒/,
+    { timeout: 3_000 },
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { exact: true, name: "结束" }).click();
+  await expect(page.getByRole("button", { name: "继续" })).toBeVisible();
 
   await page.getByRole("button", { exact: true, name: "完成" }).click();
   await expect(
-    page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
+    page.getByRole("heading", { exact: true, name: "日历" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
-  ).toHaveCount(0);
   await expect
     .poll(() =>
       page.evaluate(() => {
         const state = JSON.parse(
           window.localStorage.getItem("pacepal:app-state:v1") ?? "{}",
-        ) as { focusSelection?: { assignmentId?: string } };
-        return state.focusSelection?.assignmentId;
+        ) as {
+          assignments?: Array<{
+            id: string;
+            subtasks: Array<{ id: string; status: string }>;
+          }>;
+        };
+        return state.assignments
+          ?.find((assignment) => assignment.id === "fin")
+          ?.subtasks.find((task) => task.id === "fin-1")?.status;
       }),
     )
-    .toBe("fin");
+    .toBe("completed");
 
-  await page.reload();
   await page.getByRole("button", { exact: true, name: "专注" }).click();
-  await expect(projectSelector).toHaveValue("fin");
   await expect(
-    page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
-  ).toBeVisible();
-
-  await page.getByRole("button", { exact: true, name: "完成" }).click();
-  await expect(
-    page.getByText("今日该项目已完成", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("校对 FIN 明日内容", { exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
-  ).toHaveCount(0);
-
-  await projectSelector.selectOption("act");
-  await expect(
-    page.getByRole("heading", { exact: true, name: "完成 ACT 今日练习" }),
+    page.getByRole("heading", { name: "请从日历选择一个子任务" }),
   ).toBeVisible();
 });
 

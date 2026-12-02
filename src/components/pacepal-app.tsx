@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 
 import { CalendarMonthView } from "@/components/calendar-month-view";
 import { FlipCountdown } from "@/components/flip-countdown";
@@ -26,10 +25,6 @@ import {
   type ChatMessage,
   type Subtask,
 } from "@/features/pacepal/model";
-import {
-  recommendAcrossAssignments,
-  recommendDailyTask,
-} from "@/features/pacepal/execution";
 import {
   mergeValidatedPlan,
   PlanningClientError,
@@ -56,7 +51,7 @@ type SyncStatus = "local" | "loading" | "saving" | "synced" | "error";
 type FormErrors = Partial<Record<keyof AssignmentInput, string>>;
 type TaskSelection = { assignmentId: string; subtaskId: string };
 type FocusTimerState = TaskSelection & {
-  remainingSeconds: number;
+  elapsedSeconds: number;
   startedAt: string | null;
 };
 type TodayPlanDraftItem = TaskSelection & {
@@ -152,12 +147,11 @@ function settleActiveTime(task: Subtask, now = new Date()): Subtask {
   };
 }
 
-function remainingFocusSeconds(timer: FocusTimerState, now = Date.now()) {
-  if (!timer.startedAt) return timer.remainingSeconds;
-  return Math.max(
-    0,
-    timer.remainingSeconds -
-      Math.floor((now - new Date(timer.startedAt).getTime()) / 1_000),
+function elapsedFocusSeconds(timer: FocusTimerState, now = Date.now()) {
+  if (!timer.startedAt) return timer.elapsedSeconds;
+  return (
+    timer.elapsedSeconds +
+    Math.max(0, Math.floor((now - new Date(timer.startedAt).getTime()) / 1_000))
   );
 }
 
@@ -264,11 +258,7 @@ export function PacePalApp() {
   const [taskAdjustmentMode, setTaskAdjustmentMode] =
     useState<TaskAdjustmentMode>("ai");
   const draggedTaskIdRef = useRef<string | null>(null);
-  const [manualRecommendation, setManualRecommendation] =
-    useState<TaskSelection | null>(null);
-  const [recommendationPickerOpen, setRecommendationPickerOpen] =
-    useState(false);
-  const recommendationPickerRef = useRef<HTMLDivElement | null>(null);
+  const [focusedTask, setFocusedTask] = useState<TaskSelection | null>(null);
   const [clockTick, setClockTick] = useState(() => Date.now());
   const [focusTimer, setFocusTimer] = useState<FocusTimerState | null>(null);
   const [todayPlanOpen, setTodayPlanOpen] = useState(false);
@@ -301,34 +291,6 @@ export function PacePalApp() {
     const timer = window.setInterval(() => setClockTick(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [hasRunningTask]);
-
-  useEffect(() => {
-    if (!recommendationPickerOpen) return;
-
-    function closeRecommendationPicker(event: PointerEvent) {
-      if (
-        event.target instanceof Node &&
-        recommendationPickerRef.current?.contains(event.target)
-      ) {
-        return;
-      }
-      setRecommendationPickerOpen(false);
-    }
-
-    function closeRecommendationPickerWithKeyboard(event: KeyboardEvent) {
-      if (event.key === "Escape") setRecommendationPickerOpen(false);
-    }
-
-    document.addEventListener("pointerdown", closeRecommendationPicker);
-    document.addEventListener("keydown", closeRecommendationPickerWithKeyboard);
-    return () => {
-      document.removeEventListener("pointerdown", closeRecommendationPicker);
-      document.removeEventListener(
-        "keydown",
-        closeRecommendationPickerWithKeyboard,
-      );
-    };
-  }, [recommendationPickerOpen]);
 
   useEffect(() => {
     if (!todayPlanOpen) return;
@@ -528,67 +490,6 @@ export function PacePalApp() {
     () => globalSchedule.filter(({ block }) => block.date === todayKey),
     [globalSchedule, todayKey],
   );
-  const todayTaskKeys = useMemo(
-    () =>
-      new Set(
-        todayBlocks.map(
-          ({ assignment: item, block }) => `${item.id}::${block.subtaskId}`,
-        ),
-      ),
-    [todayBlocks],
-  );
-  const todayAssignmentOptions = useMemo(() => {
-    const assignmentIds = new Set(
-      todayBlocks.map(({ assignment: item }) => item.id),
-    );
-    return assignments.filter((item) => assignmentIds.has(item.id));
-  }, [assignments, todayBlocks]);
-  const dailyRecommendation = useMemo(
-    () =>
-      recommendAcrossAssignments(
-        assignments,
-        assignment?.checkIn ?? { availableMinutes: 30 },
-        new Date(),
-        todayTaskKeys,
-      ),
-    [assignment?.checkIn, assignments, todayTaskKeys],
-  );
-  const storedFocusAssignmentId =
-    appState.focusSelection?.date === todayKey &&
-    todayAssignmentOptions.some(
-      (item) => item.id === appState.focusSelection?.assignmentId,
-    )
-      ? appState.focusSelection.assignmentId
-      : null;
-  const focusAssignmentId =
-    storedFocusAssignmentId ??
-    dailyRecommendation?.assignment.id ??
-    todayAssignmentOptions[0]?.id ??
-    null;
-  const focusAssignment =
-    assignments.find((item) => item.id === focusAssignmentId) ?? null;
-  const focusTaskKeys = useMemo(
-    () =>
-      new Set(
-        todayBlocks
-          .filter(({ assignment: item }) => item.id === focusAssignmentId)
-          .map(
-            ({ assignment: item, block }) => `${item.id}::${block.subtaskId}`,
-          ),
-      ),
-    [focusAssignmentId, todayBlocks],
-  );
-  const recommendation = useMemo(
-    () =>
-      focusAssignment
-        ? recommendDailyTask(
-            focusAssignment,
-            focusAssignment.checkIn,
-            focusTaskKeys,
-          )
-        : null,
-    [focusAssignment, focusTaskKeys],
-  );
 
   function updateAssignment(
     updater: (current: Assignment) => Assignment,
@@ -613,13 +514,22 @@ export function PacePalApp() {
     setScreen("dashboard");
   }
 
-  function selectFocusAssignment(id: string) {
+  function focusScheduledSubtask(assignmentId: string, subtaskId: string) {
+    const targetAssignment = appStateRef.current.assignments.find(
+      (item) => item.id === assignmentId,
+    );
+    const targetTask = targetAssignment?.subtasks.find(
+      (task) => task.id === subtaskId,
+    );
+    if (!targetAssignment || !targetTask) return;
+
     setAppState((current) => ({
       ...current,
-      focusSelection: { assignmentId: id, date: currentDateKey() },
+      selectedAssignmentId: assignmentId,
     }));
-    setManualRecommendation(null);
-    setRecommendationPickerOpen(false);
+    setFocusedTask({ assignmentId, subtaskId });
+    setDashboardView("overview");
+    setScreen("dashboard");
   }
 
   function openAccount() {
@@ -974,22 +884,15 @@ export function PacePalApp() {
     );
   }
 
-  function startFocusTask(
-    id: string,
-    assignmentId: string,
-    budgetMinutes: number,
-  ) {
+  function startFocusTask(id: string, assignmentId: string) {
     const now = new Date();
     setFocusTimer((current) => {
       const sameTask =
         current?.assignmentId === assignmentId && current.subtaskId === id;
-      const remainingSeconds =
-        sameTask && current.remainingSeconds > 0
-          ? current.remainingSeconds
-          : budgetMinutes * 60;
       return {
         assignmentId,
-        remainingSeconds,
+        elapsedSeconds:
+          sameTask && current ? elapsedFocusSeconds(current, now.getTime()) : 0,
         startedAt: now.toISOString(),
         subtaskId: id,
       };
@@ -997,22 +900,18 @@ export function PacePalApp() {
     startTask(id, assignmentId);
   }
 
-  function pauseFocusTask(
-    id: string,
-    assignmentId: string,
-    fallbackRemainingSeconds: number,
-  ) {
+  function pauseFocusTask(id: string, assignmentId: string) {
     const now = new Date();
     setFocusTimer((current) =>
       current?.assignmentId === assignmentId && current.subtaskId === id
         ? {
             ...current,
-            remainingSeconds: remainingFocusSeconds(current, now.getTime()),
+            elapsedSeconds: elapsedFocusSeconds(current, now.getTime()),
             startedAt: null,
           }
         : {
             assignmentId,
-            remainingSeconds: fallbackRemainingSeconds,
+            elapsedSeconds: 0,
             startedAt: null,
             subtaskId: id,
           },
@@ -1021,27 +920,31 @@ export function PacePalApp() {
   }
 
   function completeFocusTask(id: string, assignmentId: string) {
-    setFocusTimer((current) =>
-      current?.assignmentId === assignmentId && current.subtaskId === id
-        ? null
-        : current,
-    );
+    setFocusTimer(null);
+    setFocusedTask(null);
     const now = new Date();
     updateAssignment(
-      (current) => ({
-        ...current,
-        subtasks: current.subtasks.map((subtask) =>
-          subtask.id === id
-            ? {
-                ...settleActiveTime(subtask, now),
-                postponedUntil: null,
-                status: "completed",
-              }
-            : subtask,
+      (current) =>
+        rebuildAssignmentSchedule(
+          {
+            ...current,
+            subtasks: current.subtasks.map((subtask) =>
+              subtask.id === id
+                ? {
+                    ...settleActiveTime(subtask, now),
+                    postponedUntil: null,
+                    status: "completed",
+                  }
+                : subtask,
+            ),
+          },
+          "完成状态已更新，后续安排已重排",
+          now,
         ),
-      }),
       assignmentId,
     );
+    setDashboardView("schedule");
+    setScreen("dashboard");
   }
 
   function splitBlockedTask(id: string, assignmentId = assignment?.id) {
@@ -1074,26 +977,6 @@ export function PacePalApp() {
         now,
       );
     }, assignmentId);
-  }
-
-  function updateCheckIn(patch: Partial<Assignment["checkIn"]>) {
-    setAppState((current) => ({
-      ...current,
-      assignments: current.assignments.map((item) => ({
-        ...item,
-        checkIn: { ...item.checkIn, ...patch },
-      })),
-    }));
-    setManualRecommendation(null);
-  }
-
-  function updateFocusBudget(availableMinutes: number) {
-    updateCheckIn({ availableMinutes });
-    setFocusTimer((current) =>
-      current && !current.startedAt
-        ? { ...current, remainingSeconds: availableMinutes * 60 }
-        : current,
-    );
   }
 
   function beginTodayPlanDrag(event: ReactPointerEvent<HTMLElement>) {
@@ -2019,23 +1902,12 @@ export function PacePalApp() {
     );
   }
 
-  const manualRecommendedAssignment = manualRecommendation
-    ? assignments.find((item) => item.id === manualRecommendation.assignmentId)
+  const focusedAssignment = focusedTask
+    ? assignments.find((item) => item.id === focusedTask.assignmentId)
     : null;
-  const manualRecommendedTask = manualRecommendedAssignment?.subtasks.find(
-    (task) =>
-      manualRecommendedAssignment.id === focusAssignmentId &&
-      focusTaskKeys.has(`${manualRecommendedAssignment.id}::${task.id}`) &&
-      task.id === manualRecommendation?.subtaskId &&
-      task.status !== "completed" &&
-      task.status !== "blocked",
+  const focusedSubtask = focusedAssignment?.subtasks.find(
+    (task) => task.id === focusedTask?.subtaskId,
   );
-  const recommendedTask = manualRecommendedTask ?? recommendation?.task ?? null;
-  const recommendedAssignment =
-    (manualRecommendedTask ? manualRecommendedAssignment : null) ??
-    recommendation?.assignment ??
-    focusAssignment ??
-    assignment;
   const totalFocusedMinutes = assignment.subtasks.reduce(
     (total, task) => total + task.actualMinutes,
     0,
@@ -2047,47 +1919,27 @@ export function PacePalApp() {
       )
       .map((task) => ({ assignment: item, task })),
   );
-  const focusTodayTaskIds = new Set(
-    todayBlocks
-      .filter(({ assignment: item }) => item.id === focusAssignmentId)
-      .map(({ block }) => block.subtaskId),
-  );
-  const focusTodayTasks =
-    focusAssignment?.subtasks.filter((task) =>
-      focusTodayTaskIds.has(task.id),
-    ) ?? [];
-  const todayFocusTaskOptions =
-    focusAssignment?.subtasks.filter(
-      (task) =>
-        focusTodayTaskIds.has(task.id) &&
-        task.status !== "completed" &&
-        task.status !== "blocked",
-    ) ?? [];
-  const focusTodayCompleted =
-    focusTodayTasks.length > 0 &&
-    focusTodayTasks.every((task) => task.status === "completed");
-  const recommendedTaskKey = recommendedTask
-    ? `${recommendedAssignment.id}::${recommendedTask.id}`
+  const focusedTaskKey = focusedSubtask
+    ? `${focusedAssignment?.id}::${focusedSubtask.id}`
     : null;
-  const focusTimerMatchesRecommendation =
-    Boolean(recommendedTaskKey) &&
-    `${focusTimer?.assignmentId}::${focusTimer?.subtaskId}` ===
-      recommendedTaskKey;
-  const activeFocusTimer = focusTimerMatchesRecommendation
+  const focusTimerMatchesTask =
+    Boolean(focusedTaskKey) &&
+    `${focusTimer?.assignmentId}::${focusTimer?.subtaskId}` === focusedTaskKey;
+  const activeFocusTimer = focusTimerMatchesTask
     ? focusTimer
-    : recommendedTask?.status === "in_progress" && recommendedTask.activeSince
+    : focusedSubtask?.status === "in_progress" && focusedSubtask.activeSince
       ? {
-          assignmentId: recommendedAssignment.id,
-          remainingSeconds: recommendedAssignment.checkIn.availableMinutes * 60,
-          startedAt: recommendedTask.activeSince,
-          subtaskId: recommendedTask.id,
+          assignmentId: focusedAssignment!.id,
+          elapsedSeconds: 0,
+          startedAt: focusedSubtask.activeSince,
+          subtaskId: focusedSubtask.id,
         }
       : null;
-  const focusRemainingSeconds = activeFocusTimer
-    ? remainingFocusSeconds(activeFocusTimer, clockTick)
-    : recommendedAssignment.checkIn.availableMinutes * 60;
+  const focusedElapsedSeconds = activeFocusTimer
+    ? elapsedFocusSeconds(activeFocusTimer, clockTick)
+    : 0;
   const focusTimerRunning =
-    recommendedTask?.status === "in_progress" &&
+    focusedSubtask?.status === "in_progress" &&
     Boolean(activeFocusTimer?.startedAt);
   const todayCompletedTasks = todayBlocks.reduce(
     (total, { assignment: item, block }) => {
@@ -2101,23 +1953,6 @@ export function PacePalApp() {
   const todayProgress = todayBlocks.length
     ? Math.round((todayCompletedTasks / todayBlocks.length) * 100)
     : 0;
-  const focusAssignmentSelector =
-    todayAssignmentOptions.length > 0 ? (
-      <div className="relative inline-flex max-w-full self-start">
-        <select
-          aria-label="今日专注项目"
-          className="min-h-12 max-w-full appearance-none rounded-2xl border border-violet-200/80 bg-white/80 py-2.5 pr-12 pl-4 text-lg font-semibold text-violet-700 shadow-[0_8px_24px_rgba(67,56,126,0.1),inset_0_1px_0_white] backdrop-blur-xl transition outline-none hover:border-violet-300 focus:border-violet-400 focus:ring-4 focus:ring-violet-500/15"
-          onChange={(event) => selectFocusAssignment(event.target.value)}
-          value={focusAssignmentId ?? ""}
-        >
-          {todayAssignmentOptions.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title}
-            </option>
-          ))}
-        </select>
-      </div>
-    ) : null;
   const viewTitles: Record<DashboardView, string> = {
     overview: "专注",
     schedule: "日历",
@@ -2181,238 +2016,104 @@ export function PacePalApp() {
             <section
               className={`${surfaceClassName} overflow-hidden p-3 sm:p-4`}
             >
-              {focusTimerRunning && recommendedTask ? (
-                createPortal(
-                  <div
-                    aria-label={`正在专注：${recommendedTask.title}`}
-                    aria-modal="true"
-                    className="fixed inset-0 z-[100] flex min-h-dvh flex-col items-center justify-center gap-16 overflow-hidden bg-[radial-gradient(circle_at_50%_8%,rgba(99,102,241,0.3),transparent_40rem),radial-gradient(circle_at_15%_90%,rgba(124,58,237,0.16),transparent_32rem),linear-gradient(145deg,#151827,#070912)] px-5 py-12 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] sm:px-10 lg:px-16"
-                    data-testid="focus-mode"
-                    onKeyDown={(event) => {
-                      if (event.key !== "Escape") return;
-                      event.preventDefault();
-                      pauseFocusTask(
-                        recommendedTask.id,
-                        recommendedAssignment.id,
-                        focusRemainingSeconds,
-                      );
-                    }}
-                    role="dialog"
-                  >
-                    <div className="w-full max-w-6xl">
-                      <FlipCountdown
-                        immersive
-                        isRunning
-                        remainingSeconds={focusRemainingSeconds}
-                      />
+              {focusedSubtask && focusedAssignment ? (
+                <div
+                  className="grid min-h-[42rem] gap-4 lg:min-h-[43.25rem] lg:grid-cols-[minmax(0,0.82fr)_minmax(32rem,1.18fr)] lg:items-stretch"
+                  data-testid="focus-mode"
+                >
+                  <div className="focus-panel hover-lift flex h-full flex-col rounded-[1.75rem] p-7 sm:p-9 lg:p-10">
+                    <p className="self-start text-lg font-semibold text-violet-700">
+                      {focusedAssignment.title}
+                    </p>
+                    <div className="flex flex-1 flex-col justify-center py-8">
+                      <h3 className="max-w-2xl bg-gradient-to-br from-slate-950 via-violet-950 to-indigo-700 bg-clip-text text-4xl font-semibold tracking-[-0.045em] text-transparent sm:text-5xl lg:text-[3.5rem] lg:leading-[1.04]">
+                        {focusedSubtask.title}
+                      </h3>
+                      <p className="mt-5 text-base font-semibold text-slate-500">
+                        已专注 {focusedSubtask.actualMinutes} 分钟
+                      </p>
                     </div>
-                    <button
-                      autoFocus
-                      className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-white/20 bg-white/10 px-9 py-3.5 text-lg font-semibold text-white shadow-[0_14px_34px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-white/15 focus:ring-4 focus:ring-violet-400/30 focus:outline-none"
-                      onClick={() =>
-                        pauseFocusTask(
-                          recommendedTask.id,
-                          recommendedAssignment.id,
-                          focusRemainingSeconds,
-                        )
-                      }
-                      type="button"
-                    >
-                      暂停
-                    </button>
-                  </div>,
-                  document.body,
-                )
-              ) : (
-                <>
-                  {recommendedTask ? (
-                    <div className="grid min-h-[42rem] gap-4 lg:min-h-[43.25rem] lg:grid-cols-[minmax(0,0.82fr)_minmax(32rem,1.18fr)] lg:items-stretch">
-                      <div className="focus-panel hover-lift flex h-full flex-col rounded-[1.75rem] p-7 sm:p-9 lg:p-10">
-                        {focusAssignmentSelector}
-                        <div className="flex flex-1 flex-col justify-center py-8">
-                          <h3 className="max-w-2xl bg-gradient-to-br from-slate-950 via-violet-950 to-indigo-700 bg-clip-text text-4xl font-semibold tracking-[-0.045em] text-transparent sm:text-5xl lg:text-[3.5rem] lg:leading-[1.04]">
-                            {recommendedTask.title}
-                          </h3>
-                          <p className="mt-5 text-base font-semibold text-slate-500">
-                            已专注 {recommendedTask.actualMinutes} 分钟
-                          </p>
-                          <div className="mt-6 max-w-xs">
-                            <FormField
-                              htmlFor="check-in-time"
-                              label="本轮专注时间"
-                            >
-                              <div className="mt-3 flex items-center gap-3">
-                                <input
-                                  className={`${fieldClassName} mt-0`}
-                                  defaultValue={
-                                    focusAssignment?.checkIn.availableMinutes ??
-                                    assignment.checkIn.availableMinutes
-                                  }
-                                  id="check-in-time"
-                                  key={focusAssignment?.id ?? assignment.id}
-                                  max={1440}
-                                  min={5}
-                                  onBlur={(event) => {
-                                    const parsed = Number(event.target.value);
-                                    const normalized = clamp(
-                                      Math.round(
-                                        (Number.isFinite(parsed)
-                                          ? parsed
-                                          : 30) / 5,
-                                      ) * 5,
-                                      5,
-                                      1440,
-                                    );
-                                    event.target.value = String(normalized);
-                                    updateFocusBudget(normalized);
-                                  }}
-                                  onChange={(event) => {
-                                    const parsed = Number(event.target.value);
-                                    if (
-                                      parsed >= 5 &&
-                                      parsed <= 1440 &&
-                                      parsed % 5 === 0
-                                    ) {
-                                      updateFocusBudget(parsed);
-                                    }
-                                  }}
-                                  step={5}
-                                  type="number"
-                                />
-                                <span className="shrink-0 font-semibold text-slate-500">
-                                  分钟
-                                </span>
-                              </div>
-                            </FormField>
-                          </div>
-                        </div>
 
-                        <div className="mt-10 flex flex-wrap gap-3">
+                    <div className="mt-10 flex flex-wrap gap-3">
+                      {focusedSubtask.status !== "completed" &&
+                      focusedSubtask.status !== "blocked" ? (
+                        <>
                           <button
                             className={`${primaryButtonClassName} min-h-14 rounded-2xl px-8 text-lg`}
                             onClick={() =>
-                              startFocusTask(
-                                recommendedTask.id,
-                                recommendedAssignment.id,
-                                recommendedAssignment.checkIn.availableMinutes,
-                              )
+                              focusTimerRunning
+                                ? pauseFocusTask(
+                                    focusedSubtask.id,
+                                    focusedAssignment.id,
+                                  )
+                                : startFocusTask(
+                                    focusedSubtask.id,
+                                    focusedAssignment.id,
+                                  )
                             }
                             type="button"
                           >
-                            {recommendedTask.status === "paused"
-                              ? focusRemainingSeconds > 0
+                            {focusTimerRunning
+                              ? "结束"
+                              : focusedElapsedSeconds > 0 ||
+                                  focusedSubtask.status === "paused"
                                 ? "继续"
-                                : "再来一轮"
-                              : "开始"}
+                                : "开始"}
                           </button>
                           <button
                             className={`${secondaryButtonClassName} min-h-14 rounded-2xl px-7 text-lg`}
                             onClick={() =>
                               completeFocusTask(
-                                recommendedTask.id,
-                                recommendedAssignment.id,
+                                focusedSubtask.id,
+                                focusedAssignment.id,
                               )
                             }
                             type="button"
                           >
                             完成
                           </button>
-                          <div
-                            className="relative"
-                            ref={recommendationPickerRef}
-                          >
-                            <button
-                              aria-expanded={recommendationPickerOpen}
-                              aria-haspopup="listbox"
-                              className={`${secondaryButtonClassName} min-h-14 rounded-2xl px-7 text-lg`}
-                              onClick={() =>
-                                setRecommendationPickerOpen((open) => !open)
-                              }
-                              type="button"
-                            >
-                              手动选择
-                            </button>
-                            {recommendationPickerOpen ? (
-                              <div
-                                aria-label="选择子任务"
-                                className="absolute bottom-[calc(100%+0.75rem)] left-0 z-30 w-72 overflow-hidden rounded-2xl border border-violet-200/80 bg-white/95 p-2 shadow-[0_20px_45px_rgba(51,46,109,0.2),inset_0_1px_0_white] backdrop-blur-2xl lg:bottom-0 lg:left-full lg:ml-3"
-                                role="listbox"
-                              >
-                                {todayFocusTaskOptions.map((task) => {
-                                  const value = `${focusAssignmentId}::${task.id}`;
-                                  const selected =
-                                    manualRecommendation?.assignmentId ===
-                                      focusAssignmentId &&
-                                    manualRecommendation.subtaskId === task.id;
-                                  return (
-                                    <button
-                                      aria-selected={selected}
-                                      className={`block w-full rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition focus:ring-4 focus:ring-violet-500/10 focus:outline-none ${
-                                        selected
-                                          ? "bg-violet-100 text-violet-800"
-                                          : "text-slate-700 hover:bg-violet-50 hover:text-violet-800"
-                                      }`}
-                                      key={value}
-                                      onClick={() => {
-                                        if (!focusAssignmentId) return;
-                                        setManualRecommendation({
-                                          assignmentId: focusAssignmentId,
-                                          subtaskId: task.id,
-                                        });
-                                        setRecommendationPickerOpen(false);
-                                      }}
-                                      role="option"
-                                      type="button"
-                                    >
-                                      {task.title}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
+                        </>
+                      ) : focusedSubtask.status === "blocked" ? (
+                        <button
+                          className={`${secondaryButtonClassName} min-h-14 rounded-2xl px-7 text-lg`}
+                          onClick={() =>
+                            splitBlockedTask(
+                              focusedSubtask.id,
+                              focusedAssignment.id,
+                            )
+                          }
+                          type="button"
+                        >
+                          拆小一步
+                        </button>
+                      ) : (
+                        <p className="font-semibold text-slate-500">
+                          这个子任务已经完成
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-                      <div className="hover-lift flex min-h-[25rem] flex-col items-center justify-center rounded-[1.75rem] border border-white/10 bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.24),transparent_24rem),linear-gradient(145deg,#171a29,#0b0d15)] px-4 py-8 text-white shadow-[0_28px_65px_rgba(15,23,42,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] sm:px-8 sm:py-10">
-                        <FlipCountdown
-                          isRunning={false}
-                          remainingSeconds={focusRemainingSeconds}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="min-h-[26rem] p-8 sm:p-10">
-                      {focusAssignmentSelector}
-                      <h2
-                        className={`text-2xl font-semibold text-slate-950 ${
-                          focusAssignmentSelector ? "mt-10" : ""
-                        }`}
-                      >
-                        {focusTodayCompleted
-                          ? "今日该项目已完成"
-                          : "当前没有可开始的任务"}
-                      </h2>
-                      {focusTodayTasks
-                        .filter((task) => task.status === "blocked")
-                        .map((task) => (
-                          <button
-                            className={`${secondaryButtonClassName} mt-5`}
-                            key={task.id}
-                            onClick={() =>
-                              splitBlockedTask(
-                                task.id,
-                                focusAssignmentId ?? undefined,
-                              )
-                            }
-                            type="button"
-                          >
-                            拆小一步
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </>
+                  <div className="hover-lift flex min-h-[25rem] flex-col items-center justify-center rounded-[1.75rem] border border-white/10 bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.24),transparent_24rem),linear-gradient(145deg,#171a29,#0b0d15)] px-4 py-8 text-white shadow-[0_28px_65px_rgba(15,23,42,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] sm:px-8 sm:py-10">
+                    <FlipCountdown
+                      elapsedSeconds={focusedElapsedSeconds}
+                      isRunning={focusTimerRunning}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="min-h-[26rem] p-8 sm:p-10">
+                  <h2 className="text-2xl font-semibold text-slate-950">
+                    请从日历选择一个子任务
+                  </h2>
+                  <button
+                    className={`${primaryButtonClassName} mt-6`}
+                    onClick={() => setDashboardView("schedule")}
+                    type="button"
+                  >
+                    打开日历
+                  </button>
+                </div>
               )}
             </section>
 
@@ -3187,9 +2888,7 @@ export function PacePalApp() {
           <CalendarMonthView
             assignments={assignments}
             onMoveSubtask={moveScheduledSubtask}
-            onSelectAssignment={(assignmentId) =>
-              selectAssignment(assignmentId, "tasks")
-            }
+            onSelectSubtask={focusScheduledSubtask}
           />
         ) : null}
       </div>

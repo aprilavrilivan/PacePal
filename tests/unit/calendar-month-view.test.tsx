@@ -56,7 +56,7 @@ describe("calendar month view", () => {
       <CalendarMonthView
         assignments={[]}
         onMoveSubtask={vi.fn()}
-        onSelectAssignment={vi.fn()}
+        onSelectSubtask={vi.fn()}
       />,
     );
 
@@ -74,13 +74,13 @@ describe("calendar month view", () => {
   });
 
   it("lets the busiest day grow its week and reorders tasks within a day", () => {
-    const onSelectAssignment = vi.fn();
+    const onSelectSubtask = vi.fn();
     const onMoveSubtask = vi.fn();
     const { container } = render(
       <CalendarMonthView
         assignments={[assignment()]}
         onMoveSubtask={onMoveSubtask}
-        onSelectAssignment={onSelectAssignment}
+        onSelectSubtask={onSelectSubtask}
       />,
     );
 
@@ -107,7 +107,7 @@ describe("calendar month view", () => {
     ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /任务 5/ }));
-    expect(onSelectAssignment).toHaveBeenCalledWith("assignment-1");
+    expect(onSelectSubtask).toHaveBeenCalledWith("assignment-1", "task-5");
 
     const firstTask = screen.getByRole("button", { name: /任务 1/ });
     const destination = container.querySelector<HTMLElement>(
@@ -201,7 +201,7 @@ describe("calendar month view", () => {
         <CalendarMonthView
           assignments={[assignment()]}
           onMoveSubtask={onMoveSubtask}
-          onSelectAssignment={vi.fn()}
+          onSelectSubtask={vi.fn()}
         />,
       );
       const task = screen.getByRole("button", { name: /任务 1/ });
@@ -249,7 +249,7 @@ describe("calendar month view", () => {
       <CalendarMonthView
         assignments={[]}
         onMoveSubtask={vi.fn()}
-        onSelectAssignment={vi.fn()}
+        onSelectSubtask={vi.fn()}
       />,
     );
 
@@ -278,7 +278,7 @@ describe("calendar month view", () => {
       <CalendarMonthView
         assignments={[first, second]}
         onMoveSubtask={vi.fn()}
-        onSelectAssignment={vi.fn()}
+        onSelectSubtask={vi.fn()}
       />,
     );
 
@@ -298,7 +298,7 @@ describe("calendar month view", () => {
       <CalendarMonthView
         assignments={[item]}
         onMoveSubtask={vi.fn()}
-        onSelectAssignment={vi.fn()}
+        onSelectSubtask={vi.fn()}
       />,
     );
 
