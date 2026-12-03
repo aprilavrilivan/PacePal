@@ -25,11 +25,17 @@ type FocusJournalProps = {
   onRemoveActionStep: (id: string) => void;
   onReopen: () => void;
   onSelectAssignment: (assignmentId: string) => void;
+  onSelectTask: (subtaskId: string) => void;
   onToggleTimer: () => void;
   onToggleActionStep: (id: string) => void;
   pageCount: number;
   pageIndex: number;
   task: Subtask;
+  taskOptions: Array<{
+    id: string;
+    status: Subtask["status"];
+    title: string;
+  }>;
 };
 
 type TurnDirection = "next" | "previous";
@@ -92,11 +98,13 @@ export function FocusJournal({
   onRemoveActionStep,
   onReopen,
   onSelectAssignment,
+  onSelectTask,
   onToggleTimer,
   onToggleActionStep,
   pageCount,
   pageIndex,
   task,
+  taskOptions,
 }: FocusJournalProps) {
   const [actionDraftState, setActionDraftState] = useState({
     taskId: task.id,
@@ -104,8 +112,10 @@ export function FocusJournal({
   });
   const [turning, setTurning] = useState<TurnDirection | null>(null);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [taskMenuOpen, setTaskMenuOpen] = useState(false);
   const turnTimersRef = useRef<number[]>([]);
   const projectMenuRef = useRef<HTMLDivElement | null>(null);
+  const taskMenuRef = useRef<HTMLDivElement | null>(null);
   const completed = task.status === "completed";
   const actionDraft =
     actionDraftState.taskId === task.id ? actionDraftState.value : "";
@@ -123,18 +133,19 @@ export function FocusJournal({
   );
 
   useEffect(() => {
-    function closeProjectMenu(event: PointerEvent) {
+    function closeMenus(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
       if (
         projectMenuRef.current &&
-        event.target instanceof Node &&
         !projectMenuRef.current.contains(event.target)
-      ) {
+      )
         setProjectMenuOpen(false);
-      }
+      if (taskMenuRef.current && !taskMenuRef.current.contains(event.target))
+        setTaskMenuOpen(false);
     }
 
-    document.addEventListener("pointerdown", closeProjectMenu);
-    return () => document.removeEventListener("pointerdown", closeProjectMenu);
+    document.addEventListener("pointerdown", closeMenus);
+    return () => document.removeEventListener("pointerdown", closeMenus);
   }, []);
 
   function submitActionStep() {
@@ -259,10 +270,73 @@ export function FocusJournal({
         </div>
 
         <div className="mt-7 flex items-start justify-between gap-5">
-          <div>
+          <div className="flex min-w-0 flex-wrap items-start gap-2.5">
             <h2 className="max-w-xl font-serif text-3xl leading-[1.16] font-semibold tracking-[-0.04em] text-slate-950 sm:text-4xl">
               {task.title}
             </h2>
+            <div className="relative z-50 mt-1" ref={taskMenuRef}>
+              <button
+                aria-expanded={taskMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`切换子任务：${task.title}`}
+                className="flex shrink-0 items-center gap-1 rounded-lg border border-indigo-200/80 bg-white/75 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white focus:ring-4 focus:ring-violet-500/15 focus:outline-none"
+                onClick={() => setTaskMenuOpen((current) => !current)}
+                type="button"
+              >
+                切换
+                <span aria-hidden="true" className="text-[10px]">
+                  ▾
+                </span>
+              </button>
+              {taskMenuOpen ? (
+                <div
+                  aria-label="选择子任务"
+                  className="absolute top-full left-0 mt-2 w-[min(20rem,calc(100vw-5rem))] overflow-hidden rounded-2xl border border-indigo-100 bg-white/95 p-2 shadow-[0_22px_55px_rgba(52,46,117,0.22),inset_0_1px_0_white] backdrop-blur-2xl"
+                  role="menu"
+                >
+                  {taskOptions.map((option, index) => {
+                    const selected = option.id === task.id;
+                    const optionCompleted = option.status === "completed";
+                    return (
+                      <button
+                        aria-current={selected ? "true" : undefined}
+                        aria-label={option.title}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-semibold transition focus:ring-4 focus:ring-violet-500/10 focus:outline-none ${
+                          selected
+                            ? "bg-gradient-to-r from-violet-100 to-indigo-50 text-violet-900"
+                            : "text-slate-700 hover:bg-indigo-50 hover:text-violet-900"
+                        }`}
+                        key={option.id}
+                        onClick={() => {
+                          setTaskMenuOpen(false);
+                          if (!selected) onSelectTask(option.id);
+                        }}
+                        role="menuitem"
+                        type="button"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            selected
+                              ? "bg-violet-600 text-white"
+                              : "bg-indigo-100 text-indigo-600"
+                          }`}
+                        >
+                          {index + 1}
+                        </span>
+                        <span
+                          className={`min-w-0 flex-1 truncate ${
+                            optionCompleted ? "text-slate-400 line-through" : ""
+                          }`}
+                        >
+                          {option.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
           </div>
           {completed ? (
             <span className="focus-complete-stamp shrink-0" aria-label="已完成">

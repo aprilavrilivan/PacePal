@@ -2459,6 +2459,12 @@ export function PacePalApp() {
                     toggleCompleted(focusedSubtask.id, focusedAssignment.id);
                   }}
                   onSelectAssignment={switchFocusedAssignment}
+                  onSelectTask={(subtaskId) =>
+                    setFocusedTask({
+                      assignmentId: focusedAssignment.id,
+                      subtaskId,
+                    })
+                  }
                   onToggleActionStep={(actionId) =>
                     toggleFocusActionStep(
                       focusedSubtask.id,
@@ -2474,6 +2480,11 @@ export function PacePalApp() {
                   pageCount={focusedAssignment.subtasks.length}
                   pageIndex={focusedTaskIndex}
                   task={focusedSubtask}
+                  taskOptions={focusedAssignment.subtasks.map((subtask) => ({
+                    id: subtask.id,
+                    status: subtask.status,
+                    title: subtask.title,
+                  }))}
                 />
                 <FocusAssistant
                   assignmentTitle={focusedAssignment.title}
@@ -3121,19 +3132,28 @@ export function PacePalApp() {
                         type="checkbox"
                       />
                       <div className="min-w-0 flex-1">
-                        <span
-                          className={`font-semibold ${
-                            subtask.status === "completed"
-                              ? "text-slate-400 line-through"
-                              : "text-slate-900"
-                          }`}
+                        <button
+                          aria-label={`打开 ${subtask.title} 手帐`}
+                          className="group w-full rounded-xl px-2 py-1.5 text-left transition hover:bg-indigo-50/80 focus:ring-4 focus:ring-violet-500/10 focus:outline-none"
+                          onClick={() =>
+                            focusScheduledSubtask(assignment.id, subtask.id)
+                          }
+                          type="button"
                         >
-                          {subtask.title}
-                        </span>
-                        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-slate-500">
-                          <span>{statusLabels[subtask.status]}</span>
-                          <span>已专注 {subtask.actualMinutes} 分钟</span>
-                        </div>
+                          <span
+                            className={`font-semibold transition group-hover:text-violet-800 ${
+                              subtask.status === "completed"
+                                ? "text-slate-400 line-through"
+                                : "text-slate-900"
+                            }`}
+                          >
+                            {subtask.title}
+                          </span>
+                          <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-slate-500">
+                            <span>{statusLabels[subtask.status]}</span>
+                            <span>已专注 {subtask.actualMinutes} 分钟</span>
+                          </span>
+                        </button>
                         {subtask.status === "blocked" ? (
                           <button
                             className={`${textButtonClassName} mt-2 -ml-2.5`}

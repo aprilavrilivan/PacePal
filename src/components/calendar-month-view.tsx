@@ -101,12 +101,14 @@ function DeadlineCard({ deadline }: { deadline: CalendarDeadline }) {
   return (
     <div
       aria-label={`${deadline.assignmentTitle} DDL，不可拖动`}
-      className="flex min-h-[3.65rem] w-full cursor-default items-center overflow-hidden rounded-xl border px-2.5 py-2 text-left shadow-[0_5px_14px_rgba(51,65,85,0.08),inset_0_1px_0_rgba(255,255,255,0.8)] select-none"
+      className="flex min-h-[3.25rem] w-full cursor-default items-center overflow-hidden rounded-md border-2 border-dashed px-2.5 py-1.5 text-left shadow-[0_5px_14px_rgba(51,65,85,0.07),inset_0_0_0_2px_rgba(255,255,255,0.45)] select-none"
       data-assignment-deadline={deadline.assignmentId}
       draggable={false}
       role="note"
       style={{
         backgroundColor: deadline.colors.background,
+        backgroundImage:
+          "repeating-linear-gradient(135deg, transparent 0, transparent 9px, rgba(255,255,255,0.32) 9px, rgba(255,255,255,0.32) 12px)",
         borderColor: deadline.colors.border,
         color: deadline.colors.text,
       }}

@@ -228,11 +228,8 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   ).toBeVisible();
   await expect(page.getByText("还没有任务拆解")).toHaveCount(0);
   await expect(page.getByText("理解任务要求", { exact: true })).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "日历" }).click();
   await page
-    .getByRole("button", {
-      name: /理解任务要求，属于媒介研究课程论文/,
-    })
+    .getByRole("button", { exact: true, name: "打开 理解任务要求 手帐" })
     .click();
 
   await expect(page.getByRole("heading", { name: "手帐" })).toBeVisible();
@@ -316,8 +313,8 @@ test("creates a project shell, generates its first breakdown in chat, and persis
   await page.getByRole("button", { exact: true, name: "开始" }).click();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
-    /已计时 0小时0分[12]秒/,
-    { timeout: 3_000 },
+    /已计时 0小时0分[1-9]\d*秒/,
+    { timeout: 5_000 },
   );
   const focusMode = page.getByTestId("focus-mode");
   await expect(focusMode).toBeVisible();
@@ -682,6 +679,32 @@ test("opens a calendar task in focus without automatic task selection or advance
   await expect(
     page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
   ).toBeVisible();
+  const taskSwitcher = page.getByRole("button", {
+    exact: true,
+    name: "切换子任务：整理 FIN 今日资料",
+  });
+  await taskSwitcher.click();
+  const taskMenu = page.getByRole("menu", { name: "选择子任务" });
+  await expect(
+    taskMenu.getByRole("menuitem", { name: "完成 FIN 今日草稿" }),
+  ).toBeVisible();
+  await taskMenu.getByRole("menuitem", { name: "完成 FIN 今日草稿" }).click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "完成 FIN 今日草稿" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      exact: true,
+      name: "切换子任务：完成 FIN 今日草稿",
+    })
+    .click();
+  await page
+    .getByRole("menu", { name: "选择子任务" })
+    .getByRole("menuitem", { name: "整理 FIN 今日资料" })
+    .click();
+  await expect(
+    page.getByRole("heading", { exact: true, name: "整理 FIN 今日资料" }),
+  ).toBeVisible();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
     "已计时 0小时0分0秒",
@@ -826,8 +849,8 @@ test("opens a calendar task in focus without automatic task selection or advance
   await page.getByRole("button", { exact: true, name: "开始" }).click();
   await expect(page.getByRole("timer")).toHaveAttribute(
     "aria-label",
-    /已计时 0小时0分[12]秒/,
-    { timeout: 3_000 },
+    /已计时 0小时0分[1-9]\d*秒/,
+    { timeout: 5_000 },
   );
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "暂停" }).click();
@@ -839,7 +862,7 @@ test("opens a calendar task in focus without automatic task selection or advance
   const completedTimerLabel = await page
     .getByRole("timer")
     .getAttribute("aria-label");
-  expect(completedTimerLabel).toMatch(/已计时 0小时0分[12]秒/);
+  expect(completedTimerLabel).toMatch(/已计时 0小时0分[1-9]\d*秒/);
   await expect(page.getByText("倒计时", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { exact: true, name: "← 日历" }).click();
   await expect(

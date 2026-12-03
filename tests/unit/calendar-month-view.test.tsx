@@ -214,11 +214,15 @@ describe("calendar month view", () => {
     );
     expect(deadlineDay?.firstElementChild).toBe(deadline);
     expect(deadline).toHaveAttribute("draggable", "false");
+    expect(deadline).toHaveClass("border-dashed", "min-h-[3.25rem]");
     expect(deadline).toHaveStyle({
       backgroundColor: assignmentColors(0).background,
       color: assignmentColors(0).text,
     });
     expect(deadline).toHaveTextContent("!测试项目 DDL");
+    expect(
+      screen.getByRole("button", { name: /任务 4，属于测试项目/ }),
+    ).not.toHaveClass("border-dashed");
 
     const task = screen.getByRole("button", { name: /任务 1/ });
     const lateDestination = container.querySelector<HTMLElement>(
